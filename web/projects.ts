@@ -9,6 +9,7 @@ import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
 import { addVisitRoutes } from './visits.ts';
 import { addRoomRoutes } from './rooms.ts';
+import { addTaskRoutes } from './tasks.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
@@ -21,7 +22,7 @@ const PARTS: { key: string; title: string; what: string; sql: string; href?: str
   { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1', href: 'rooms' },
   { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1', href: 'measurements' },
   { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
-  { key: 'tasks', title: 'Tasks', what: 'The order of work (18 steps from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1' },
+  { key: 'tasks', title: 'Tasks', what: 'The order of work (18 steps from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
   { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(*) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL' },
   { key: 'drawings', title: 'Drawings', what: 'Drawing sheets and their revisions; only one revision can be issued for construction.', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1' },
   { key: 'boq', title: 'BOQ', what: 'Bill of quantities: lines by room and trade, qty × rate.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
@@ -180,5 +181,6 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
   addStageRoutes(app, pool);
   addVisitRoutes(app, pool);
   addRoomRoutes(app, pool);
+  addTaskRoutes(app, pool);
   return app;
 }

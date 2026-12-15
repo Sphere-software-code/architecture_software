@@ -90,6 +90,13 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   project_member_pkey: 'They are already on this team.',
   project_member_check: 'The left date is before the date they joined.',
   site_visit_purpose_check: 'Pick a purpose from the list.',
+  task_check: 'The planned end is before the planned start.',
+  task_check1: 'The actual end is before the actual start.',
+  task_name_check: 'The task needs a name.',
+  task_project_id_owner_person_id_fkey: 'The owner must be on the project team (add them on the Team page first).',
+  task_dependency_check: 'A task cannot be its own prerequisite.',
+  task_dependency_pkey: 'That is already a prerequisite of this task.',
+  task_participant_project_id_person_id_fkey: 'Only people on the project team can be put on a task.',
   project_stage_check: 'A planned end is before its planned start.',
   project_stage_check1: 'An actual end is before its actual start.',
 };
@@ -97,12 +104,18 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 export function dbMessage(e: unknown): string {
   const err = e as { code?: string; message?: string; constraint?: string; detail?: string };
   if (err.constraint && CONSTRAINT_MESSAGES[err.constraint]) return CONSTRAINT_MESSAGES[err.constraint];
-  if (err.code === '23505') return `That already exists (${err.constraint ?? 'duplicate'}).`;
+  // Messages raised by the database's own rules (order of work, vendor trades) are written for people.
+  const hint = (e as { hint?: string }).hint;
+  if (err.code === '23514' && !err.constraint && err.message) return hint ? `${err.message}. ${hint}` : err.message;
+  if (err.code === '23505') return err.constraint ? `That already exists (${err.constraint}).` : (err.message ?? 'That already exists.');
   if (err.code === '23514' && err.constraint) return `A value is not allowed (${err.constraint}).`;
   if (err.code === '22007' || err.code === '22008') return 'A date is not valid.';
   if (err.code === '22P02') return 'A number is not valid.';
   return err.message ?? String(e);
 }
+
+/** A moment in India time, e.g. 15 Dec 2026, 2:05 pm. */
+export const fmtTime = (d: Date) => d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 export const fmtDate = (d: Date | string | null) =>
   d == null ? '' : typeof d === 'string' ? d : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
