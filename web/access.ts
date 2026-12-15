@@ -110,7 +110,8 @@ export type Verdict = { ok: true; readOnly: boolean } | { ok: false; why: string
  * `ownsTask` answers for a task number when a role that moves only its own tasks posts a status change.
  * Pure apart from that one question, so the tests can run it without a database.
  */
-export async function checkProjectRequest(a: Access, method: string, rest: string, ownsTask: (no: string) => Promise<boolean>): Promise<Verdict> {
+export async function checkProjectRequest(a: Access, method: string, rest: string, ownsTask: (no: string) => Promise<boolean>,
+  ownsTodo: (no: string, todoId: string) => Promise<boolean> = async () => false): Promise<Verdict> {
   const s = sectionOf(rest);
   if (s === null) return { ok: true, readOnly: true };
   if (s === 'edit') return a.editProject ? { ok: true, readOnly: false } : { ok: false, why: `${cap(who(a))} can't change the project's details.` };
@@ -121,6 +122,12 @@ export async function checkProjectRequest(a: Access, method: string, rest: strin
   const level = onTaskVendors ? a.vendors : levelOf(a, s);
   if (!write) return { ok: true, readOnly: level !== 'edit' };
   if (level === 'edit') return { ok: true, readOnly: false };
+  // Ticking a to-do: yours if it is given to you, or given to nobody on a task you own.
+  const tick = /^tasks\/(\d+)\/todos\/(\d+)\/(tick|untick)$/.exec(rest);
+  if (s === 'tasks' && a.tasks === 'own' && tick) {
+    return (await ownsTodo(tick[1], tick[2])) ? { ok: true, readOnly: true }
+      : { ok: false, why: 'You can tick only the to-dos given to you, or the unassigned ones on tasks you own.' };
+  }
   const own = /^tasks\/(\d+)\/status$/.exec(rest);
   if (s === 'tasks' && !onTaskVendors && a.tasks === 'own' && own) {
     return (await ownsTask(own[1])) ? { ok: true, readOnly: true } : { ok: false, why: 'You can move only the tasks you own. Ask the project lead to change this one.' };
@@ -163,6 +170,15 @@ export const canEdit = (s: Tab | 'tasks-add' | 'project') => {
   return c.access.tabs.includes(s) && levelOf(c.access, s) === 'edit';
 };
 /** May the signed-in person move this task (by its owner's person id)? */
+/** May the signed-in person tick this to-do? Leads and the owner: any. Others: given to them, or unassigned on their own task. */
+export const canTickTodo = (todoPersonId: number | string | null, taskOwnerId: number | string | null) => {
+  const c = current();
+  if (!c) return true;
+  if (c.access.tasks === 'all') return true;
+  const mine = todoPersonId ?? taskOwnerId;
+  return mine != null && Number(mine) === c.me.id;
+};
+
 export const canMoveTask = (ownerId: number | string | null) => {
   const c = current();
   if (!c) return true;

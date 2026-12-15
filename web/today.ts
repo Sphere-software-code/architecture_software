@@ -7,7 +7,7 @@ import type pg from 'pg';
 import { current } from './access.ts';
 import { PROJECT_EXTRAS } from './data.ts';
 import { icon } from './icons.ts';
-import { daysLate, nextButton, taskPill } from './moves.ts';
+import { daysLate, nextButton, taskPill, todoBar } from './moves.ts';
 import { errorBox, fmtDate, fmtTime, label, okBox, page, segments, stageLine, type Html } from './ui.ts';
 
 const base = (code: string) => `/projects/${encodeURIComponent(code)}`;
@@ -19,13 +19,29 @@ const rows = (items: Html[], empty: string) => items.length
   ? html`<div class="sheet divide-y divide-line">${items}</div>`
   : html`<div class="sheet px-4 py-3.5 text-[14px] text-muted">${empty}</div>`;
 
+/** Open to-dos, grouped under their task, each with a tick box that comes back here. */
+function todoList(list: Record<string, any>[]) {
+  if (!list.length) return html`<div class="sheet px-4 py-3.5 text-[14px] text-muted">No to-dos for you. They show here when someone gives you one, or on tasks you own.</div>`;
+  const groups: Record<string, any>[][] = [];
+  for (const x of list) { const g = groups.at(-1); if (g && g[0].code === x.code && g[0].task_no === x.task_no) g.push(x); else groups.push([x]); }
+  return html`<div class="sheet divide-y divide-line">${groups.map((g) => html`<div class="px-4 py-3">
+<div class="text-[13px] text-muted"><a href="${base(g[0].code)}/tasks/${g[0].task_no}" class="font-medium text-fg no-underline hover:underline">#${g[0].task_no} ${g[0].task}</a> · <a href="${base(g[0].code)}" class="text-muted">${g[0].project}</a>
+${g[0].waiting_on ? html` · <span class="pill tone-wait" title="Waits on ${g[0].waiting_on}">waits on ${(String(g[0].waiting_on).match(/#\d+/g) ?? []).join(', ')}</span>` : ''}</div>
+<ul class="todos compact">${g.map((x) => html`<li><form method="post" action="${base(x.code)}/tasks/${x.task_no}/todos/${x.id}/tick" data-keep class="m-0"><input type="hidden" name="back" value="/today">
+<button class="tick" aria-label="Tick: ${x.text}" title="Tick"></button></form><div class="todo-text min-w-0 flex-1">${x.text}</div></li>`)}</ul></div>`)}</div>`;
+}
+
 export function todayRoutes(app: Hono, pool: pg.Pool): void {
   app.get('/today', async (c) => {
     const ctx = current()!;
     const { me, access: a, projectIds: ids } = ctx;
     const scope = (col: string, n: number) => `($${n}::bigint[] IS NULL OR ${col} = ANY($${n}))`;
 
-    const [mine, alerts, projects] = await Promise.all([
+    const [todos, mine, alerts, projects] = await Promise.all([
+      pool.query(`SELECT td.id, td.text, t.task_no, t.name AS task, b.waiting_on, p.code, p.name AS project
+                    FROM task_todo td JOIN task t ON t.id = td.task_id JOIN task_board b ON b.task_id = t.id JOIN project p ON p.id = td.project_id
+                   WHERE td.done_at IS NULL AND coalesce(td.person_id, t.owner_person_id) = $1 AND t.status NOT IN ('verified','cancelled') AND ${scope('td.project_id', 2)}
+                   ORDER BY p.id DESC, t.task_no, td.sort_order, td.id LIMIT 60`, [me.id, ids]),
       pool.query(`SELECT b.*, t.owner_person_id, t.planned_end, p.code, p.name AS project FROM task_board b JOIN task t ON t.id = b.task_id JOIN project p ON p.id = b.project_id
                    WHERE t.owner_person_id = $1 AND t.status NOT IN ('done','verified','cancelled') AND ${scope('b.project_id', 2)}
                    ORDER BY array_position(ARRAY['in_progress','confirmed','planned'], b.status), NOT b.ready_to_start, t.planned_end NULLS LAST, b.task_no`, [me.id, ids]),
@@ -82,9 +98,10 @@ ${nextButton(base(t.code), t, '/today')}</div>`), 'Nothing is ready to start: ev
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <div class="mt-6 grid grid-cols-1 gap-x-8 gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
 <div class="flex min-w-0 flex-col gap-7">
+<section>${label('Your to-dos', todos.rowCount)}${todoList(todos.rows)}</section>
 <section>${label('Your tasks', mine.rowCount)}${rows(mine.rows.map((t) => html`<div class="flex items-start gap-3 px-4 py-3">
 <div class="min-w-0 flex-1"><a href="${base(t.code)}/tasks/${t.task_no}" class="font-semibold text-fg no-underline hover:underline">${t.name}</a>
-<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}<a href="${base(t.code)}" class="text-muted">${t.project}</a>
+<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}${todoBar(Number(t.todos_done ?? 0), Number(t.todos_total ?? 0))}<a href="${base(t.code)}" class="text-muted">${t.project}</a>
 ${t.planned_end && !daysLate(t) ? html`<span class="text-muted">due ${fmtDate(t.planned_end)}</span>` : ''}</div></div>
 ${nextButton(base(t.code), t, '/today')}</div>`), 'Nothing is yours right now. Tasks show here when you are their owner.')}</section>
 ${roleBlock ? html`<section>${roleBlock}</section>` : ''}

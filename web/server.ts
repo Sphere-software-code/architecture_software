@@ -2,6 +2,7 @@
 //   npm run web                      -> http://127.0.0.1:8181 on this server
 //   npm run web -- --test            -> same, on the test database
 import { Hono } from 'hono';
+import type pg from 'pg';
 import { serve } from '@hono/node-server';
 import { databaseUrl, dbName, makePool } from '../scripts/db.ts';
 import { projectRoutes } from './projects.ts';
@@ -14,11 +15,30 @@ import { buildTemplate } from '../scripts/excel-template.ts';
 import { vocabOf } from './intake-web.ts';
 import { APP_CSS } from './ui.ts';
 import { addSession } from './session.ts';
+import { current } from './access.ts';
 import { todayRoutes } from './today.ts';
 
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
 const pool = makePool(url);
+// Who is acting: before a request uses a connection, the connection is told who is signed in (app.person_id, read
+// by current_actor()), so the change log and "ticked by" record them; nobody signed in clears it. This runs in the
+// request's own flow (after the connection is handed over), never in a pool event, which can fire while another
+// request is running. A connection is only told again when the person changes.
+type ActorClient = pg.PoolClient & { actorId?: string };
+const rawConnect = pool.connect.bind(pool) as () => Promise<pg.PoolClient>;
+pool.connect = (async () => {
+  const c = (await rawConnect()) as ActorClient;
+  const id = String(current()?.me.id ?? '');
+  if (c.actorId !== id) {
+    try { await c.query(`SELECT set_config('app.person_id', $1, false)`, [id]); c.actorId = id; } catch (e) { c.release(); throw e; }
+  }
+  return c;
+}) as unknown as typeof pool.connect;
+pool.query = (async (...args: unknown[]) => {
+  const c = await (pool.connect as unknown as () => Promise<pg.PoolClient>)();
+  try { return await (c.query as unknown as (...a: unknown[]) => Promise<unknown>)(...args); } finally { c.release(); }
+}) as unknown as typeof pool.query;
 
 const app = new Hono();
 app.get('/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));

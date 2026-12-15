@@ -88,6 +88,10 @@ The look follows the studio demo (architecture.sphere-software.com): Geist and G
 
 With nobody in the database yet, the sign-in page asks for the owner's name first.
 
+**To-dos.** Every task has a checklist. Each to-do is for one person on the team (none means the task's owner), and everyone sees theirs at the top of **Today** with a tick box. Ticking moves the task on the board, in the database (migration 004): the first tick starts it, the last tick finishes it, unticking (or adding a to-do to a finished task) moves it back to in progress. The order-of-work rules still hold: a tick can't start a task that waits on an unfinished one, and a task with open to-dos can't be marked done by hand. Verified stays a button for the lead. Anyone ticks their own to-dos; leads and the owner add, remove and tick any. Tasks made from the 31-step template start with its checklist (`seeds/005_template_todos.sql`); tasks made before keep none until someone adds them. Board cards, lists and Today show "2/5" with a bar.
+
+**Who changed what.** Each database connection is told who is signed in before a page uses it (`app.person_id`), so the change log and "ticked by" name the person. Names and notes have length limits in the database (migration 005), with a plain message when something is too long.
+
 **Stress test** (`scripts/stress/`, test database only; each file refuses any other): `seed.sql` makes 60 throwaway projects with 4,800 tasks and hostile names, `run.mjs` loads 4,000 pages 30 at a time as every role, presses the same buttons many times at once, tries every change each role may not make, sends bad input and checks no HTML gets through; `clean.sql` empties it all again. Steps are at the top of `run.mjs`. Result on 12-15: no page broke, median page 190 ms under load, every refusal held, no data doubled.
 
 ## Getting data in

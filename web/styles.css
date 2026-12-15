@@ -186,6 +186,23 @@
   .ptabs .count.alert { @apply bg-late-soft text-late; }
   .ptabs a.on .count.alert { @apply bg-late text-white; }
 
+  /* To-dos: a tick box per line; ticked lines go grey and struck through. */
+  .todos { @apply m-0 mt-3 flex list-none flex-col p-0; }
+  .todos li { @apply flex items-start gap-3 border-t border-line py-2.5 first:border-t-0; }
+  .todos.compact { @apply mt-1.5; }
+  .todos.compact li { @apply border-t-0 py-1.5; }
+  .todos .tick { @apply mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-md border-[1.5px] border-line-strong bg-surface p-0 text-[14px] leading-none font-bold text-on-accent shadow-none hover:border-accent; min-height: 0; }
+  .todos li.done .tick { @apply border-ok bg-ok; }
+  .todos .tick:disabled { @apply cursor-not-allowed opacity-50 hover:border-line-strong; }
+  .todos li.done .todo-text { @apply text-muted line-through; }
+  .todo-text { @apply text-[15px] leading-snug; }
+  .todo-bar { @apply inline-flex items-center gap-1.5 align-middle; }
+  .todo-bar .track { @apply relative block h-1.5 w-14 overflow-hidden rounded-full bg-fill; }
+  .todo-bar.w-40 .track { @apply w-40; }
+  .todo-bar .fill { @apply absolute inset-y-0 left-0 rounded-full bg-accent; }
+  .todo-bar .fill.full { @apply bg-ok; }
+  .todo-bar .n { @apply font-mono text-[11.5px] text-muted tabular-nums; }
+
   /* Worked examples: what you type, and what it is saved as. */
   .example { @apply my-3 rounded-[10px] border border-dashed border-line-strong bg-surface p-4; }
   .example-head { @apply mb-3 flex flex-wrap items-center gap-2 font-semibold; }

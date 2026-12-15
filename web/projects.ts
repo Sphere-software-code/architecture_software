@@ -6,7 +6,7 @@ import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
 import { addButton, addDialog, avatar, dbMessage, errorBox, fmtDate, inDays, input, label, okBox, page, segments, select, stageLine, textarea, type Html, projectBar } from './ui.ts';
 import { canEdit, current } from './access.ts';
 import { icon } from './icons.ts';
-import { nextButton, taskPill } from './moves.ts';
+import { nextButton, taskPill, todoBar } from './moves.ts';
 import { PROJECT_EXTRAS, findProject as lookup } from './data.ts';
 import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
@@ -175,7 +175,7 @@ ${ctx?.access.createProject !== false ? addDialog('New project', await projectFo
       ? html`<div class="sheet divide-y divide-line">${list.slice(0, 6).map((t) => html`<div class="flex items-start gap-3 px-4 py-3">
 <span class="mt-0.5 w-8 shrink-0 font-mono text-[12px] text-muted">#${t.task_no}</span>
 <div class="min-w-0 flex-1"><a href="${base}/tasks/${t.task_no}" class="font-medium text-fg no-underline hover:underline">${t.name}</a>
-<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}<span class="text-muted">${[t.trade, t.owner].filter(Boolean).join(' · ')}</span></div></div>
+<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}${todoBar(Number(t.todos_done ?? 0), Number(t.todos_total ?? 0))}<span class="text-muted">${[t.trade, t.owner].filter(Boolean).join(' · ')}</span></div></div>
 ${nextButton(base, t, base)}</div>`)}
 ${list.length > 6 ? html`<a href="${base}/tasks" class="block px-4 py-2.5 text-[14px]">${list.length - 6} more on the board</a>` : ''}</div>`
       : html`<div class="sheet px-4 py-3.5 text-[14px] text-muted">${empty}</div>`;

@@ -106,7 +106,9 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
 <p><a href="/projects">Your projects</a></p>`), 403);
         }
         verdict = p ? await checkProjectRequest(access, c.req.method, m[2] ?? '', async (no) =>
-          !!(await pool.query('SELECT 1 FROM task WHERE project_id = $1 AND task_no = $2 AND owner_person_id = $3', [p.id, Number(no), me.id])).rowCount)
+          !!(await pool.query('SELECT 1 FROM task WHERE project_id = $1 AND task_no = $2 AND owner_person_id = $3', [p.id, Number(no), me.id])).rowCount,
+          async (no, todoId) => !!(await pool.query(`SELECT 1 FROM task_todo td JOIN task t ON t.id = td.task_id
+             WHERE t.project_id = $1 AND t.task_no = $2 AND td.id = $3 AND coalesce(td.person_id, t.owner_person_id) = $4`, [p.id, Number(no), Number(todoId), me.id])).rowCount)
           : { ok: true, readOnly: true };
       } else {
         verdict = checkTopRequest(access, c.req.method, path);

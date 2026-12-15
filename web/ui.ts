@@ -173,6 +173,12 @@ export function textarea(name: string, label: string, value: Val): Html {
 }
 
 /** Postgres error → one readable sentence (the database's own messages are written for people). */
+/** The limits in migration 005, for the message (Postgres doesn't say the number). */
+const LENGTH_LIMITS: Record<string, string> = {
+  project_name_length: '200', project_code_length: '30', client_name_length: '200', person_full_name_length: '120', vendor_name_length: '200',
+  task_name_length: '200', task_description_length: '4000', task_template_name_length: '200', space_name_length: '100', drawing_number_length: '40',
+  drawing_title_length: '200', observation_description_length: '2000', observation_action_length: '1000', observation_where_length: '300',
+};
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   project_code_key: 'A project with that code already exists. Pick another code.',
   project_check: 'The target handover date is before the start date.',
@@ -200,6 +206,14 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 export function dbMessage(e: unknown): string {
   const err = e as { code?: string; message?: string; constraint?: string; detail?: string };
   if (err.constraint && CONSTRAINT_MESSAGES[err.constraint]) return CONSTRAINT_MESSAGES[err.constraint];
+  // Length limits (migration 005): "task_name_length" -> "The name is too long: keep it under 200 characters."
+  const long = err.constraint ? /_(name|full_name|code|description|title|number|action|where)_length$/.exec(err.constraint) : null;
+  if (long) {
+    const what = { name: 'name', full_name: 'name', code: 'code', description: 'description', title: 'title', number: 'number', action: 'action needed', where: '"where exactly"' }[long[1]]!;
+    const max = LENGTH_LIMITS[err.constraint!];
+    return `The ${what} is too long${max ? `: keep it under ${max} characters` : ''}.`;
+  }
+  if (err.constraint === 'task_todo_text_check' || err.constraint === 'task_template_todo_text_check') return 'A to-do needs some words, and at most 300 characters.';
   // Messages raised by the database's own rules (order of work, vendor trades) are written for people.
   const hint = (e as { hint?: string }).hint;
   if (err.code === '23514' && !err.constraint && err.message) {

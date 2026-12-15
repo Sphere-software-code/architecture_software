@@ -37,3 +37,10 @@ export function nextButton(base: string, t: Record<string, any>, back: string) {
   return html`<form method="post" action="${base}/tasks/${t.task_no}/status" data-keep class="m-0 inline"><input type="hidden" name="status" value="${n[0]}">
 <input type="hidden" name="back" value="${back}"><button class="light min-h-9 px-3 text-[13px]">${n[1]}</button></form>`;
 }
+
+/** "2/5" with a thin bar: a task's to-dos ticked. */
+export function todoBar(done: number, total: number, cls = '') {
+  if (!total) return '';
+  const pct = Math.round((done / total) * 100);
+  return html`<span class="todo-bar ${cls}" title="${done} of ${total} to-dos done"><span class="track"><span class="fill ${done === total ? 'full' : ''}" style="width:${pct}%"></span></span><span class="n">${done}/${total}</span></span>`;
+}

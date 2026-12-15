@@ -44,9 +44,12 @@ test('cancelling the AC work does not let the false ceiling start before the ele
   await rolledBack(async (c) => {
     const { byName } = await copied(c);
     const no = (name: string) => byName.get(name)!;
-    // Steps 1-12 form a chain: finish them in order.
+    // Steps 1-12 form a chain: finish them in order, by ticking their to-dos (a task with open to-dos can't be
+    // marked done by hand; the last tick finishes it).
     for (let n = 1; n <= 12; n++) {
-      await c.query(`UPDATE task SET status = 'done' WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2`, [no('Brief & requirements').id, n]);
+      await c.query(`UPDATE task_todo SET done_at = now() WHERE task_id = (SELECT id FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2)`, [no('Brief & requirements').id, n]);
+      const st = (await c.query(`SELECT status FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2`, [no('Brief & requirements').id, n])).rows[0].status;
+      assert.equal(st, 'done', `step ${n} finished by its last tick`);
     }
     await c.query(`UPDATE task SET status = 'cancelled' WHERE id = $1`, [no('AC first fix (copper piping, drain)').id]);
     await expectError(c, `UPDATE task SET status = 'in_progress' WHERE id = $1`, [no('False ceiling').id],

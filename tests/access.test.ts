@@ -65,3 +65,18 @@ test('top-level pages: people, vendors and new projects', () => {
   assert.equal(checkTopRequest(ACCESS.project_lead, 'POST', '/projects').ok, false);
   assert.equal(checkTopRequest(ACCESS.principal, 'POST', '/projects').ok, true);
 });
+
+test('to-dos: anyone may tick their own, only leads and the owner add or remove them', async () => {
+  const yes = async () => true, no = async () => false;
+  for (const role of ['designer', 'site_supervisor', 'accounts']) {
+    assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/tick', no, yes)).ok, `${role} ticks own`);
+    assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/untick', no, yes)).ok, `${role} unticks own`);
+    assert.equal((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/tick', yes, no)).ok, false, `${role} someone else's`);
+    assert.equal((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos', yes, yes)).ok, false, `${role} adds`);
+    assert.equal((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/remove', yes, yes)).ok, false, `${role} removes`);
+  }
+  for (const role of ['principal', 'project_lead']) {
+    assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos', no, no)).ok);
+    assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/tick', no, no)).ok);
+  }
+});

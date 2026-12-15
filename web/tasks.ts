@@ -6,8 +6,8 @@ import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
-import { canMoveTask } from './access.ts';
-import { nextButton, taskPill } from './moves.ts';
+import { canEdit, canMoveTask, canTickTodo } from './access.ts';
+import { nextButton, taskPill, todoBar } from './moves.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
@@ -175,7 +175,7 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
     const card = (t: Row) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}" ${canMoveTask(t.owner_person_id) ? raw('draggable="true"') : ''} data-no="${t.task_no}"
  data-from="${DROP_STATUS[column(t)]}" data-waiting="${t.waiting_on ? '1' : ''}"><b>#${t.task_no}</b> ${t.name}
 <div class="meta">${[t.trade, t.room, t.owner].filter(Boolean).join(' · ')}${t.status === 'verified' ? ' · verified' : ''}</div>
-${t.waiting_nos ? html`<div class="wait">waits on ${t.waiting_nos}</div>` : ''}</a>`;
+${t.waiting_nos ? html`<div class="wait">waits on ${t.waiting_nos}</div>` : ''}${Number(t.todos_total) ? html`<div class="mt-2">${todoBar(Number(t.todos_done), Number(t.todos_total))}</div>` : ''}</a>`;
     const boardHtml = html`<div data-board data-base="${base(p)}">
 <p class="small muted" style="margin:0 0 8px">${canMoveTask(null) ? 'Drag a card to another column to change its status, or click it to open the task.' : 'Drag your own tasks to another column to change their status; click any card to open it.'}</p>
 <div class="board">${COLUMNS.map(([k, title]) => html`<div class="col" data-drop="${DROP_STATUS[k]}" ${['confirmed', 'in_progress', 'done'].includes(k) ? raw('data-started') : ''}>
@@ -190,7 +190,7 @@ ${tasks.filter((t) => column(t) === k).map(card)}</div>`)}</div>
 ${tasks.map((t) => html`<tr class="${t.status === 'cancelled' ? 'opacity-60' : ''}"><td class="font-mono text-[13px] text-muted">#${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
 <td class="small">${t.stage ?? ''}</td><td class="small">${t.trade ?? ''}</td><td class="small">${t.owner ?? ''}</td>
 <td class="small whitespace-nowrap">${t.planned_start ? fmtDate(t.planned_start) : ''}${t.planned_end ? html` → ${fmtDate(t.planned_end)}` : ''}</td>
-<td><div class="flex flex-wrap gap-1">${taskPill(t)}</div></td><td>${nextButton(base(p), t, url)}</td></tr>`)}</table>`;
+<td><div class="flex flex-wrap items-center gap-1.5">${taskPill(t)}${todoBar(Number(t.todos_done ?? 0), Number(t.todos_total ?? 0))}</div></td><td>${nextButton(base(p), t, url)}</td></tr>`)}</table>`;
 
     const addForm = addDialog('Add a task', html`<form method="post" action="${base(p)}/tasks" class="grid">${await taskFields(p.id, {}, false)}
 ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
@@ -260,6 +260,9 @@ ${rules}`;
 
   app.get('/:code/tasks/:no{[0-9]+}', withTask(async (c, p, t) => {
     const url = `${base(p)}/tasks/${t.task_no}`;
+    const todos = (await pool.query(`SELECT td.id, td.text, td.person_id, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by
+        FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
+       WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id])).rows as Row[];
     const [prereqs, dependents, others, people, team, alerts, history] = await Promise.all([
       pool.query(`SELECT x.task_no, x.name, x.status FROM task_dependency d JOIN task x ON x.id = d.depends_on_task_id WHERE d.task_id = $1 ORDER BY x.task_no`, [t.id]),
       pool.query(`SELECT x.task_no, x.name, x.status FROM task_dependency d JOIN task x ON x.id = d.task_id WHERE d.depends_on_task_id = $1 ORDER BY x.task_no`, [t.id]),
@@ -272,7 +275,9 @@ ${rules}`;
       pool.query(`SELECT n.title, n.body, n.created_at, pe.full_name FROM notification n JOIN person pe ON pe.id = n.person_id
                    WHERE n.task_id = $1 ORDER BY n.created_at DESC`, [t.id]),
       pool.query(`SELECT a.action, a.old_value, a.new_value, a.occurred_at, pe.full_name FROM activity_log a LEFT JOIN person pe ON pe.id = a.actor_person_id
-                   WHERE a.entity_type = 'task' AND a.entity_id = $1 ORDER BY a.occurred_at DESC, a.id DESC`, [t.id]),
+                   WHERE (a.entity_type = 'task' AND a.entity_id = $1)
+                      OR (a.entity_type = 'task_todo' AND a.project_id = $2 AND (a.new_value->>'task_no')::int = $3)
+                   ORDER BY a.occurred_at DESC, a.id DESC`, [t.id, p.id, t.task_no]),
     ]);
     const f: Form = Object.fromEntries(Object.entries({
       ...t, planned_start: isoDate(t.planned_start), planned_end: isoDate(t.planned_end), actual_start: isoDate(t.actual_start), actual_end: isoDate(t.actual_end),
@@ -283,6 +288,7 @@ ${rules}`;
 
     const body = html`${CSS}${crumbs(p, html`<a href="${base(p)}/tasks">Tasks</a> /`)}
 <h1>#${t.task_no} ${t.name} ${pill(t)}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+${todoSection(url, t, todos, team as Row[])}
 ${canMoveTask(t.owner_person_id) ? '' : html`<p class="small muted">Only the task's owner or the project lead can move it.</p>`}
 <div class="card" ${canMoveTask(t.owner_person_id) ? '' : raw('hidden')}><b>Move to</b>
 ${unfinished.length ? html`<p class="small" style="margin:4px 0 8px;color:var(--warn)">Waiting on ${unfinished.map((x) => `#${x.task_no}`).join(', ')}: the database will refuse confirmed, in progress, done and verified until ${unfinished.length > 1 ? 'those are' : 'that is'} finished or cancelled.</p>` : ''}
@@ -328,8 +334,66 @@ ${alerts.rowCount ? html`<table><tr><th>When</th><th>To</th><th>Alert</th></tr>$
 
 <h2>History</h2>
 <table><tr><th>When</th><th>What</th><th>Who</th></tr>${(history.rows as Row[]).map((h) => html`<tr><td class="small">${when(h.occurred_at)}</td>
-<td>${h.action === 'created' ? `created as ${STATUS_TEXT[h.new_value.status]}` : `${STATUS_TEXT[h.old_value?.status] ?? '?'} → ${STATUS_TEXT[h.new_value.status]}`}</td><td class="small muted">${h.full_name ?? '—'}</td></tr>`)}</table>`;
+<td>${h.action === 'created' ? `created as ${STATUS_TEXT[h.new_value.status]}` : h.action === 'ticked' || h.action === 'unticked' ? `${h.action} to-do: ${h.new_value.todo}` : `${STATUS_TEXT[h.old_value?.status] ?? '?'} → ${STATUS_TEXT[h.new_value.status]}`}</td><td class="small muted">${h.full_name ?? '—'}</td></tr>`)}</table>`;
     return c.html(page(`#${t.task_no} ${t.name}`, 'projects', body));
+  }));
+
+  /** The task's checklist: tick boxes, who each to-do is for, and (for leads) adding and removing. */
+  function todoSection(url: string, t: Row, todos: Row[], team: Row[]): Html {
+    const done = todos.filter((x) => x.done_at).length;
+    const locked = ['verified', 'cancelled'].includes(t.status);
+    const manage = canEdit('tasks-add') && !locked;
+    return html`<section class="sheet mb-5 p-4">
+<div class="flex flex-wrap items-center justify-between gap-3"><div class="label-mono">To-dos${todos.length ? ` · ${done} of ${todos.length} done` : ''}</div>${todos.length ? todoBar(done, todos.length, 'w-40') : ''}</div>
+${todos.length ? html`<ul class="todos">${todos.map((x) => {
+      const mayTick = !locked && canTickTodo(x.person_id, t.owner_person_id);
+      return html`<li class="${x.done_at ? 'done' : ''}"><form method="post" action="${url}/todos/${x.id}/${x.done_at ? 'untick' : 'tick'}" data-keep class="m-0">
+<button class="tick" ${mayTick ? '' : raw('disabled')} aria-label="${x.done_at ? 'Untick' : 'Tick'}: ${x.text}" title="${mayTick ? (x.done_at ? 'Untick' : 'Tick') : 'Only the person it is for, or the project lead, can tick this'}">${x.done_at ? raw('&#10003;') : ''}</button></form>
+<div class="min-w-0 flex-1"><div class="todo-text">${x.text}</div><div class="text-[12.5px] text-muted">for ${x.who ?? (t.owner ? `${t.owner} (task owner)` : 'the task owner')}${x.done_at ? html` · ticked${x.ticked_by ? ` by ${x.ticked_by}` : ''} ${fmtTime(x.done_at)}` : ''}</div></div>
+${manage ? html`<form method="post" action="${url}/todos/${x.id}/remove" class="m-0"><button class="text px-2 text-[13px] text-muted" title="Remove this to-do">Remove</button></form>` : ''}</li>`;
+    })}</ul>` : html`<p class="mt-2 mb-0 text-muted">No to-dos yet.${manage ? ' Add the steps below; ticking the first one starts the task and ticking the last one finishes it.' : ''}</p>`}
+${manage ? html`<form method="post" action="${url}/todos" class="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-[1fr_220px_auto] md:items-end">
+<label>New to-dos <span class="font-normal text-muted">(one per line)</span><textarea name="text" rows="2" maxlength="3000" placeholder="Measure every room&#10;Photograph each wall" required></textarea></label>
+${select('person_id', 'Give to', team.map((m) => [String(m.person_id ?? m.id), m.full_name] as [string, string]), '', { blank: t.owner ? `${t.owner} (task owner)` : 'the task owner' })}
+<div><button>Add</button></div></form>` : ''}
+${todos.length && !locked ? html`<p class="mt-3 mb-0 text-[13px] text-muted">The first tick starts the task, the last tick finishes it; unticking moves it back to in progress.</p>` : ''}</section>`;
+  }
+
+  const todoBack = (p: Row, t: Row, f: Form) => backTo(p, f, `${base(p)}/tasks/${t.task_no}`);
+
+  app.post('/:code/tasks/:no{[0-9]+}/todos', withTask(async (c, p, t) => {
+    const f = (await c.req.parseBody()) as Form;
+    const lines = (f.text ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const back = todoBack(p, t, f);
+    if (!lines.length) return c.redirect(say(back, 'err', 'Write at least one to-do.'));
+    try {
+      await tx(pool, async (db) => {
+        const start = Number((await db.query('SELECT coalesce(max(sort_order), 0) AS n FROM task_todo WHERE task_id = $1', [t.id])).rows[0].n);
+        for (const [i, line] of lines.entries()) {
+          await db.query('INSERT INTO task_todo (project_id, task_id, sort_order, text, person_id) VALUES ($1, $2, $3, $4, $5)',
+            [p.id, t.id, start + i + 1, line, str(f, 'person_id')]);
+        }
+      });
+      return c.redirect(say(back, 'ok', `${lines.length} to-do${lines.length > 1 ? 's' : ''} added.`));
+    } catch (e) { return c.redirect(say(back, 'err', dbMessage(e))); }
+  }));
+
+  app.post('/:code/tasks/:no{[0-9]+}/todos/:id{[0-9]+}/:act{tick|untick|remove}', withTask(async (c, p, t) => {
+    const f = (await c.req.parseBody()) as Form;
+    const back = todoBack(p, t, f);
+    const act = c.req.param('act');
+    try {
+      const after = await tx(pool, async (db) => {
+        const r = act === 'remove'
+          ? await db.query('DELETE FROM task_todo WHERE id = $1 AND task_id = $2', [c.req.param('id'), t.id])
+          : await db.query(`UPDATE task_todo SET done_at = ${act === 'tick' ? 'now()' : 'NULL'} WHERE id = $1 AND task_id = $2`, [c.req.param('id'), t.id]);
+        if (!r.rowCount) return null;
+        return (await db.query('SELECT status FROM task WHERE id = $1', [t.id])).rows[0].status as string;
+      });
+      if (after === null) return c.redirect(say(back, 'err', 'That to-do is no longer there.'));
+      const moved = after !== t.status ? ` #${t.task_no} is now ${STATUS_TEXT[after] ?? after}.` : '';
+      return c.redirect(say(back, 'ok', `${act === 'tick' ? 'Ticked' : act === 'untick' ? 'Unticked' : 'Removed'}.${moved}`));
+    } catch (e) { return c.redirect(say(back, 'err', dbMessage(e))); }
   }));
 
   app.post('/:code/tasks/:no{[0-9]+}/status', withTask(async (c, p, t) => {
