@@ -6,6 +6,7 @@ import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
 import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html } from './ui.ts';
 import { findProject as lookup } from './data.ts';
 import { addTeamRoutes } from './team.ts';
+import { addStageRoutes } from './stages.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
@@ -13,7 +14,7 @@ const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
 /** Each part of a project, in the order the screens for them will be built. */
 const PARTS: { key: string; title: string; what: string; sql: string; href?: string }[] = [
   { key: 'team', title: 'Team', what: 'Who from the studio works on it, and in what role. Task owners must be on the team.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1 AND left_on IS NULL', href: 'team' },
-  { key: 'stages', title: 'Stages plan', what: 'The 10 stages (Brief → Handover) with planned and actual dates.', sql: 'SELECT count(*) FROM project_stage WHERE project_id = $1' },
+  { key: 'stages', title: 'Stages done', what: 'The 10 stages (Brief → Handover) with planned and actual dates, and a timeline.', sql: `SELECT count(*) FROM project_stage WHERE project_id = $1 AND status IN ('done','skipped')`, href: 'stages' },
   { key: 'visits', title: 'Site visits', what: 'Each trip to site. Measurements and problems are recorded against a visit.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1' },
   { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1' },
   { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1' },
@@ -174,5 +175,6 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
   });
 
   addTeamRoutes(app, pool);
+  addStageRoutes(app, pool);
   return app;
 }
