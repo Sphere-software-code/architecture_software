@@ -4,6 +4,7 @@ import type { Context, Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
+import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
 import { dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, type Html } from './ui.ts';
 
@@ -227,7 +228,11 @@ ${team.length ? html`<form method="post" action="${url}/people" style="display:f
 <select name="person_id">${team.map(([id, label]) => html`<option value="${id}">${label}</option>`)}</select>
 <select name="role"><option value="doer">does it</option><option value="checker">checks it</option><option value="approver">approves it</option></select>
 <button class="btn light">Add</button></form>` : html`<p class="small">Add people to the <a href="${base(p)}/team">team</a> first.</p>`}
-<p class="small muted">Vendors are put on tasks in the next section.</p>
+<form method="post" action="${url}/vendors" style="display:flex;gap:8px;margin-top:10px;max-width:640px">
+<select name="vendor_id">${await vendorOptions(pool, t.trade_id)}</select>
+<select name="role" style="width:130px"><option value="doer">does it</option><option value="checker">checks it</option><option value="approver">approves it</option></select>
+<button class="btn light">Add vendor</button></form>
+<p class="small muted">${t.trade ? `Vendors set up for ${t.trade} are listed first.` : 'This task has no trade, so any vendor can be put on it.'} <a href="/vendors">All vendors</a></p>
 
 <h2>Alerts (${alerts.rowCount})</h2>
 ${alerts.rowCount ? html`<table><tr><th>When</th><th>To</th><th>Alert</th></tr>${(alerts.rows as Row[]).map((a) => html`<tr><td class="small">${when(a.created_at)}</td><td>${a.full_name}</td><td>${a.title}<div class="small muted">${a.body}</div></td></tr>`)}</table>`

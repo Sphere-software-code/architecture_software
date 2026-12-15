@@ -62,7 +62,8 @@ Then open http://localhost:8181. Screens are added one section at a time:
 3. Stages plan: status, planned and actual dates, timeline, reminders (done)
 4. Site visits, rooms, measurements and problems: paste shorthand, upload the Excel template or add one at a time, each checked and previewed before saving (done)
 5. Tasks: board and list, the 18-step template, prerequisites, people, alerts and history; the database refuses moves out of order (done)
-6. Vendors on tasks, then drawings, BOQ, approvals, messages, files, imports (next, in the order on the project page)
+6. Vendors: directory with trades (design, supply, install, maintain), and vendors on each project's tasks; the database refuses a vendor without the task's trade (done)
+7. Drawings, then BOQ, approvals, messages, files, imports (next, in the order on the project page)
 
 `npm run web -- --test` runs it on the test database.
 

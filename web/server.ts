@@ -6,6 +6,7 @@ import { serve } from '@hono/node-server';
 import { databaseUrl, dbName, makePool } from '../scripts/db.ts';
 import { projectRoutes } from './projects.ts';
 import { peopleRoutes } from './people.ts';
+import { vendorRoutes } from './vendors.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ const app = new Hono();
 app.get('/', (c) => c.redirect('/projects'));
 app.route('/projects', projectRoutes(pool));
 app.route('/people', peopleRoutes(pool));
+app.route('/vendors', vendorRoutes(pool));
 app.get('/intake-template.xlsx', async (c) => {
   const dir = await mkdtemp(join(tmpdir(), 'intake-'));
   try {

@@ -10,6 +10,7 @@ import { addStageRoutes } from './stages.ts';
 import { addVisitRoutes } from './visits.ts';
 import { addRoomRoutes } from './rooms.ts';
 import { addTaskRoutes } from './tasks.ts';
+import { addProjectVendorRoutes } from './vendors.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
@@ -23,7 +24,7 @@ const PARTS: { key: string; title: string; what: string; sql: string; href?: str
   { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1', href: 'measurements' },
   { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
   { key: 'tasks', title: 'Tasks', what: 'The order of work (18 steps from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
-  { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(*) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL' },
+  { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(DISTINCT task_id) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL', href: 'vendors' },
   { key: 'drawings', title: 'Drawings', what: 'Drawing sheets and their revisions; only one revision can be issued for construction.', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1' },
   { key: 'boq', title: 'BOQ', what: 'Bill of quantities: lines by room and trade, qty × rate.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
   { key: 'approvals', title: 'Approvals', what: 'Sign-offs asked of the client or a studio person.', sql: 'SELECT count(*) FROM approval WHERE project_id = $1' },
@@ -182,5 +183,6 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
   addVisitRoutes(app, pool);
   addRoomRoutes(app, pool);
   addTaskRoutes(app, pool);
+  addProjectVendorRoutes(app, pool);
   return app;
 }

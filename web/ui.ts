@@ -42,7 +42,7 @@ dd{margin:0}
 `;
 
 export function page(title: string, active: string, body: Html | string): Html {
-  const nav = [['/projects', 'Projects', 'projects'], ['/people', 'People', 'people']];
+  const nav = [['/projects', 'Projects', 'projects'], ['/people', 'People', 'people'], ['/vendors', 'Vendors', 'vendors']];
   return html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Architecture software</title><style>${raw(CSS)}</style></head>
@@ -106,7 +106,10 @@ export function dbMessage(e: unknown): string {
   if (err.constraint && CONSTRAINT_MESSAGES[err.constraint]) return CONSTRAINT_MESSAGES[err.constraint];
   // Messages raised by the database's own rules (order of work, vendor trades) are written for people.
   const hint = (e as { hint?: string }).hint;
-  if (err.code === '23514' && !err.constraint && err.message) return hint ? `${err.message}. ${hint}` : err.message;
+  if (err.code === '23514' && !err.constraint && err.message) {
+    const plain = (t: string) => t.replace(' (no vendor_trade row)', '').replace('in vendor_trade', "on the vendor's page");
+    return hint ? `${plain(err.message)}. ${plain(hint)}` : plain(err.message);
+  }
   if (err.code === '23505') return err.constraint ? `That already exists (${err.constraint}).` : (err.message ?? 'That already exists.');
   if (err.code === '23514' && err.constraint) return `A value is not allowed (${err.constraint}).`;
   if (err.code === '22007' || err.code === '22008') return 'A date is not valid.';
