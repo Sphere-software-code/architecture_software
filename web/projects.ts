@@ -7,6 +7,8 @@ import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, typ
 import { findProject as lookup } from './data.ts';
 import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
+import { addVisitRoutes } from './visits.ts';
+import { addRoomRoutes } from './rooms.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
@@ -15,10 +17,10 @@ const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
 const PARTS: { key: string; title: string; what: string; sql: string; href?: string }[] = [
   { key: 'team', title: 'Team', what: 'Who from the studio works on it, and in what role. Task owners must be on the team.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1 AND left_on IS NULL', href: 'team' },
   { key: 'stages', title: 'Stages done', what: 'The 10 stages (Brief → Handover) with planned and actual dates, and a timeline.', sql: `SELECT count(*) FROM project_stage WHERE project_id = $1 AND status IN ('done','skipped')`, href: 'stages' },
-  { key: 'visits', title: 'Site visits', what: 'Each trip to site. Measurements and problems are recorded against a visit.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1' },
-  { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1' },
-  { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1' },
-  { key: 'observations', title: 'Problems found', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: 'SELECT count(*) FROM observation WHERE project_id = $1' },
+  { key: 'visits', title: 'Site visits', what: 'Each trip to site. Measurements and problems are recorded against a visit.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1', href: 'visits' },
+  { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1', href: 'rooms' },
+  { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1', href: 'measurements' },
+  { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
   { key: 'tasks', title: 'Tasks', what: 'The order of work (18 steps from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1' },
   { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(*) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL' },
   { key: 'drawings', title: 'Drawings', what: 'Drawing sheets and their revisions; only one revision can be issued for construction.', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1' },
@@ -176,5 +178,7 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
 
   addTeamRoutes(app, pool);
   addStageRoutes(app, pool);
+  addVisitRoutes(app, pool);
+  addRoomRoutes(app, pool);
   return app;
 }

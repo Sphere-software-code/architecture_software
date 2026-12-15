@@ -89,6 +89,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   person_full_name_check: 'Name cannot be blank.',
   project_member_pkey: 'They are already on this team.',
   project_member_check: 'The left date is before the date they joined.',
+  site_visit_purpose_check: 'Pick a purpose from the list.',
   project_stage_check: 'A planned end is before its planned start.',
   project_stage_check1: 'An actual end is before its actual start.',
 };
