@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
-import { dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
   planned: 'planned', confirmed: 'confirmed', in_progress: 'in progress', done: 'done', verified: 'verified', cancelled: 'cancelled',
@@ -84,7 +84,7 @@ const CSS = html`<style>
 
 export function addTaskRoutes(app: Hono, pool: pg.Pool): void {
   const base = (p: Row) => `/projects/${encodeURIComponent(p.code)}`;
-  const crumbs = (p: Row, extra?: Html) => html`<p class="small"><a href="/projects">Projects</a> / <a href="${base(p)}">${p.code}</a> / ${extra ?? ''}</p>`;
+  const crumbs = (p: Row, extra?: Html) => projectBar(p, extra);
   const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}${url.includes('?') ? '&' : '?'}${kind}=${encodeURIComponent(msg)}`;
   const withProject = (h: (c: Context, p: Row) => Promise<Response>) => async (c: Context) => {
     const p = await findProject(pool, c.req.param('code')!);
@@ -153,13 +153,13 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
     const counts = Object.fromEntries(COLUMNS.map(([k]) => [k, tasks.filter((t) => column(t) === k).length]));
     const cancelled = tasks.filter((t) => t.status === 'cancelled');
 
-    const rules = html`<div class="card small"><b>Rules the database keeps</b>
-<ul style="margin:6px 0 0;padding-left:18px">
+    const rules = html`<details class="box small"><summary>How the order rules work</summary>
+<ul style="margin:0;padding-left:18px">
 <li>A task can't be confirmed, started or finished while a prerequisite is unfinished. Done, verified or cancelled counts as finished.</li>
 <li>A finished task can't be reopened once something that waits on it has started: add a new task (say, a snag fix) instead.</li>
 <li>Prerequisites can't go round in a circle, and a task already under way can't be given a new unfinished prerequisite.</li>
 <li>When a task's last prerequisite finishes, its owner gets a "can start" alert (no owner: the project leads).</li>
-<li>Owners and people on a task must be on the project team.</li></ul></div>`;
+<li>Owners and people on a task must be on the project team.</li></ul></details>`;
 
     const card = (t: Row) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}" draggable="true" data-no="${t.task_no}"
  data-from="${DROP_STATUS[column(t)]}" data-waiting="${t.waiting_on ? '1' : ''}"><b>#${t.task_no}</b> ${t.name}
@@ -182,25 +182,28 @@ ${tasks.map((t) => html`<tr><td>${t.task_no}</td><td><a href="${base(p)}/tasks/$
 <td><form method="post" action="${base(p)}/tasks/${t.task_no}/status" style="display:flex;gap:6px"><input type="hidden" name="back" value="${url}">
 <select name="status">${STATUSES.map((s) => html`<option value="${s}" ${s === t.status ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`)}</select><button class="btn light">Set</button></form></td></tr>`)}</table>`;
 
-    const body = html`${CSS}${crumbs(p)}<h1>Tasks · ${p.code}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+    const addForm = html`<details class="box" id="add"><summary>Add a task</summary>
+<form method="post" action="${base(p)}/tasks" class="grid">${await taskFields(p.id, {}, false)}
+${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
+<div class="prereq-pick">${[...tasks].sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || a.task_no - b.task_no).map((t) => html`<label>
+<input type="checkbox" name="waits_on" value="${t.task_no}"> #${t.task_no} ${t.name} <span class="muted">(${STATUS_TEXT[t.status]})</span></label>`)}</div></div>` : ''}
+<div><button>Add task</button></div></form></details>`;
+
+    const body = html`${CSS}${crumbs(p)}<h1>Tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 ${tasks.length ? html`<p>${view === 'board' ? html`<b>Board</b> · <a href="${base(p)}/tasks?view=list">List</a>` : html`<a href="${base(p)}/tasks">Board</a> · <b>List</b>`}
-<span class="muted small"> · ${tasks.length} tasks, ${counts.ready} ready to start, ${counts.waiting} waiting</span></p>
+<span class="muted small"> · ${tasks.length} tasks, ${counts.ready} ready to start, ${counts.waiting} waiting</span>
+<a class="btn light" href="#add" onclick="document.getElementById('add').open=true" style="float:right">+ Add a task</a></p>
 ${view === 'board' ? boardHtml : listHtml}` : html`<p class="muted">No tasks yet. Start from a template below, or add tasks one by one.</p>`}
-${rules}
-${alerts.length ? html`<h2>Latest alerts</h2><table><tr><th>When</th><th>To</th><th>Alert</th></tr>
-${alerts.map((a) => html`<tr><td class="small">${fmtTime(a.created_at)}</td><td>${a.full_name}</td><td>${a.title}<div class="small muted">${a.body}</div></td></tr>`)}</table>` : ''}
-<h2>Start from a template</h2>
+${addForm}
+<details class="box" ${tasks.length ? '' : 'open'}><summary>${tasks.length ? 'Add steps from a template' : 'Start from a template'}</summary>
 ${sets.map((s) => html`<div class="card"><b>${s.name}</b> <span class="muted small">(${s.steps} steps${s.retired_on ? html`, replaced on ${fmtDate(s.retired_on)}` : ''})</span>${s.description ? html`<div class="small muted">${s.description}</div>` : ''}
 ${s.used ? html`<p class="small" style="margin:8px 0 0">Already added to this project.</p>`
   : html`<form method="post" action="${base(p)}/tasks/from-template" style="margin-top:8px"><input type="hidden" name="set" value="${s.code}">
 <button>Add these ${s.steps} steps with their order</button> <span class="small muted">numbers continue after any tasks already here</span>
-${tasks.length ? html`<div class="small" style="margin-top:6px;color:#9a5b00">This project already has ${tasks.length} tasks: adding these may give it a second copy of steps it has.</div>` : ''}</form>`}</div>`)}
-<h2>Add a task</h2>
-<form method="post" action="${base(p)}/tasks" class="grid card">${await taskFields(p.id, {}, false)}
-${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
-<div class="prereq-pick">${[...tasks].sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || a.task_no - b.task_no).map((t) => html`<label>
-<input type="checkbox" name="waits_on" value="${t.task_no}"> #${t.task_no} ${t.name} <span class="muted">(${STATUS_TEXT[t.status]})</span></label>`)}</div></div>` : ''}
-<div><button>Add task</button></div></form>`;
+${tasks.length ? html`<div class="small" style="margin-top:6px;color:#9a5b00">This project already has ${tasks.length} tasks: adding these may give it a second copy of steps it has.</div>` : ''}</form>`}</div>`)}</details>
+${alerts.length ? html`<h2>Latest alerts</h2><table><tr><th>When</th><th>To</th><th>Alert</th></tr>
+${alerts.map((a) => html`<tr><td class="small">${fmtTime(a.created_at)}</td><td>${a.full_name}</td><td>${a.title}<div class="small muted">${a.body}</div></td></tr>`)}</table>` : ''}
+${rules}`;
     return c.html(page(`Tasks ${p.code}`, 'projects', body));
   }));
 

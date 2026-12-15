@@ -6,7 +6,7 @@ import { allowed } from '../scripts/lib/vocab.ts';
 import { formatFtIn, parseLength } from '../scripts/lib/length.ts';
 import { type Form, type Row, findProject, str } from './data.ts';
 import { vocabOf } from './intake-web.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const size = (mm: number | null) => (mm ? html`${mm} <span class="muted small">(${formatFtIn(mm)})</span>` : '');
@@ -14,7 +14,7 @@ const SEVERITY_ORDER = `array_position(ARRAY['critical','high','medium','low'], 
 
 export function addRoomRoutes(app: Hono, pool: pg.Pool): void {
   const base = (p: Row) => `/projects/${encodeURIComponent(p.code)}`;
-  const crumbs = (p: Row, extra?: Html) => html`<p class="small"><a href="/projects">Projects</a> / <a href="${base(p)}">${p.code}</a> / ${extra ?? ''}</p>`;
+  const crumbs = (p: Row, extra?: Html) => projectBar(p, extra);
   const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}?${kind}=${encodeURIComponent(msg)}`;
   const withProject = (h: (c: Context, p: Row) => Promise<Response>) => async (c: Context) => {
     const p = await findProject(pool, c.req.param('code')!);
@@ -59,7 +59,7 @@ ${obs.map((o) => html`<tr>${withRoom ? html`<td>${o.room ?? 'whole site'}</td>` 
              (SELECT count(*) FROM observation o WHERE o.space_id = s.id AND o.status IN ('open','in_progress')) AS open_problems
         FROM space s WHERE s.project_id = $1 ORDER BY s.floor_label NULLS FIRST, s.name`, [p.id])).rows as Row[];
     const total = rows.reduce((a, r) => a + Number(r.area_sqft ?? 0), 0);
-    const body = html`${crumbs(p)}<h1>Rooms · ${p.code}</h1>${okBox(c.req.query('ok'))}
+    const body = html`${crumbs(p)}<h1>Rooms</h1>${okBox(c.req.query('ok'))}
 <p class="muted">Rooms are added on a <a href="${base(p)}/visits">site visit</a>, where they are measured. Sizes are kept in mm; area is length × width.</p>
 ${rows.length ? html`<table><tr><th>Room</th><th>Type</th><th>Floor</th><th>Length</th><th>Width</th><th>Height</th><th>Area (sq ft)</th><th>Measurements</th><th>Open problems</th></tr>
 ${rows.map((r) => html`<tr><td><a href="${base(p)}/rooms/${r.id}">${r.name}</a></td><td>${words(r.space_type)}</td><td>${r.floor_label ?? ''}</td>
@@ -125,7 +125,7 @@ ${input('length', 'Length', f.length, { placeholder: `mm, or 14'6` })}${input('w
 
   app.get('/:code/measurements', withProject(async (c, p) => {
     const ms = (await pool.query(measurementsSql(''), [p.id])).rows as Row[];
-    const body = html`${crumbs(p)}<h1>Measurements · ${p.code}</h1>
+    const body = html`${crumbs(p)}<h1>Measurements</h1>
 <p class="muted">Every size taken on site, with the text as it was typed. Add them on a <a href="${base(p)}/visits">site visit</a>.</p>
 ${measurementTable(ms, p, true)}`;
     return c.html(page(`Measurements ${p.code}`, 'projects', body));
@@ -135,7 +135,7 @@ ${measurementTable(ms, p, true)}`;
     const all = c.req.query('all') === '1';
     const obs = (await pool.query(problemsSql(all ? '' : `AND o.status IN ('open','in_progress')`), [p.id])).rows as Row[];
     const url = `${base(p)}/problems${all ? '?all=1' : ''}`;
-    const body = html`${SEV_CSS}${crumbs(p)}<h1>Problems found · ${p.code}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+    const body = html`${SEV_CSS}${crumbs(p)}<h1>Problems found</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <p class="muted">${all ? html`All problems. <a href="${base(p)}/problems">Show only open ones</a>` : html`Open and in-progress problems, worst first. <a href="${base(p)}/problems?all=1">Show resolved ones too</a>`}</p>
 ${await problemTable(obs, p, true, url)}`;
     return c.html(page(`Problems ${p.code}`, 'projects', body));

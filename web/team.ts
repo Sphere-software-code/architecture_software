@@ -6,7 +6,7 @@ import { allowed, loadVocab } from '../scripts/lib/vocab.ts';
 import { today } from '../scripts/lib/cli.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { ROLE_HELP } from './people.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, input, okBox, page, select, projectBar } from './ui.ts';
 
 /** Adds /:code/team routes to the projects app. */
 export function addTeamRoutes(app: Hono, pool: pg.Pool): void {
@@ -33,8 +33,8 @@ export function addTeamRoutes(app: Hono, pool: pg.Pool): void {
     const hasLead = current.some((m) => m.project_role === 'project_lead');
     const code = encodeURIComponent(p.code);
 
-    const body = html`<p class="small"><a href="/projects">Projects</a> / <a href="/projects/${code}">${p.code}</a> /</p>
-<h1>Team · ${p.code}</h1>
+    const body = html`${projectBar(p)}
+<h1>Team</h1>
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <div class="card small">
   <b>Rules the database keeps</b>

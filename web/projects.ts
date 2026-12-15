@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 import { findProject as lookup } from './data.ts';
 import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
@@ -18,20 +18,20 @@ const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
 
 /** Each part of a project, in the order the screens for them will be built. */
 const PARTS: { key: string; title: string; what: string; sql: string; href?: string }[] = [
-  { key: 'team', title: 'Team', what: 'Who from the studio works on it, and in what role. Task owners must be on the team.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1 AND left_on IS NULL', href: 'team' },
-  { key: 'stages', title: 'Stages done', what: 'The 10 stages (Brief → Handover) with planned and actual dates, and a timeline.', sql: `SELECT count(*) FROM project_stage WHERE project_id = $1 AND status IN ('done','skipped')`, href: 'stages' },
-  { key: 'visits', title: 'Site visits', what: 'Each trip to site. Measurements and problems are recorded against a visit.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1', href: 'visits' },
-  { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1', href: 'rooms' },
-  { key: 'measurements', title: 'Measurements', what: 'Every number taken on site, with the text as typed (14\'6") and how it was measured.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1', href: 'measurements' },
-  { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
-  { key: 'tasks', title: 'Tasks', what: 'The order of work (31 steps from brief to handover, from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
-  { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(DISTINCT task_id) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL', href: 'vendors' },
-  { key: 'drawings', title: 'Drawings', what: 'The drawing register: sheets and revisions; site works only from the one revision issued for construction (GFC).', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1', href: 'drawings' },
-  { key: 'approvals', title: 'Approvals', what: 'Client sign-offs on layout, design and BOQ, and drawing approvals.', sql: 'SELECT count(*) FROM approval WHERE project_id = $1' },
-  { key: 'boq', title: 'BOQ', what: 'Bill of quantities: lines by room and trade, qty × rate.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
-  { key: 'messages', title: 'Messages', what: 'The project thread: app, WhatsApp, email and call notes.', sql: 'SELECT count(*) FROM message WHERE project_id = $1' },
-  { key: 'files', title: 'Files', what: 'Photos, drawings and documents, with previews (later).', sql: 'SELECT count(*) FROM file WHERE project_id = $1' },
-  { key: 'imports', title: 'Imports', what: 'Every form session, Excel upload or pasted note, so each row can be traced to where it came from.', sql: 'SELECT count(*) FROM intake_batch WHERE project_id = $1' },
+  { key: 'team', title: 'Team', what: 'Who from the studio works on it.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1 AND left_on IS NULL', href: 'team' },
+  { key: 'stages', title: 'Stages done', what: 'Brief to handover, with planned and actual dates.', sql: `SELECT count(*) FROM project_stage WHERE project_id = $1 AND status IN ('done','skipped')`, href: 'stages' },
+  { key: 'visits', title: 'Site visits', what: 'Trips to site, with what was measured and found.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1', href: 'visits' },
+  { key: 'spaces', title: 'Rooms', what: 'Rooms with their sizes and area.', sql: 'SELECT count(*) FROM space WHERE project_id = $1', href: 'rooms' },
+  { key: 'measurements', title: 'Measurements', what: 'Every size taken on site.', sql: 'SELECT count(*) FROM measurement WHERE project_id = $1', href: 'measurements' },
+  { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks, and what to do about them.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
+  { key: 'tasks', title: 'Tasks', what: 'The order of work: a step waits for the ones before it.', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
+  { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor is on which task.', sql: 'SELECT count(DISTINCT task_id) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL', href: 'vendors' },
+  { key: 'drawings', title: 'Drawings', what: 'Revisions, and the one issued for construction.', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1', href: 'drawings' },
+  { key: 'approvals', title: 'Approvals', what: 'Client sign-offs on layout, design, BOQ and drawings.', sql: 'SELECT count(*) FROM approval WHERE project_id = $1' },
+  { key: 'boq', title: 'BOQ', what: 'Bill of quantities: qty × rate by room and trade.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
+  { key: 'messages', title: 'Messages', what: 'App, WhatsApp, email and call notes.', sql: 'SELECT count(*) FROM message WHERE project_id = $1' },
+  { key: 'files', title: 'Files', what: 'Photos, drawings and documents.', sql: 'SELECT count(*) FROM file WHERE project_id = $1' },
+  { key: 'imports', title: 'Imports', what: 'Every paste, Excel upload and form session.', sql: 'SELECT count(*) FROM intake_batch WHERE project_id = $1' },
 ];
 
 export function projectRoutes(pool: pg.Pool): Hono {
@@ -128,31 +128,41 @@ ${await projectForm({}, '/projects', 'Add project')}`;
     const p = await findProject(c.req.param('code'));
     if (!p) return c.html(page('Not found', 'projects', html`<p>No project with that code. <a href="/projects">All projects</a></p>`), 404);
     const counts = await Promise.all(PARTS.map(async (part) => Number((await pool.query(part.sql, [p.id])).rows[0].count)));
-    const nextPart = PARTS.findIndex((part) => !part.href);
+    const [stageNow, ready, underWay, problems] = await Promise.all([
+      pool.query(`SELECT st.name, ps.status FROM project_stage ps JOIN stage st ON st.id = ps.stage_id
+                   WHERE ps.project_id = $1 AND ps.status IN ('in_progress','not_started')
+                   ORDER BY ps.status = 'in_progress' DESC, st.sort_order LIMIT 1`, [p.id]),
+      pool.query('SELECT task_no, name FROM task_board WHERE project_id = $1 AND ready_to_start ORDER BY task_no', [p.id]),
+      pool.query(`SELECT task_no, name, status FROM task WHERE project_id = $1 AND status IN ('confirmed','in_progress') ORDER BY task_no`, [p.id]),
+      pool.query(`SELECT count(*) AS n, count(*) FILTER (WHERE severity IN ('critical','high')) AS bad FROM observation
+                   WHERE project_id = $1 AND status IN ('open','in_progress')`, [p.id]),
+    ]);
+    const base = `/projects/${encodeURIComponent(p.code)}`;
     const money = (n: string | null) => (n == null ? '' : `₹${Number(n).toLocaleString('en-IN')}`);
-    const body = html`<p class="small"><a href="/projects">Projects</a> /</p>
-<h1>${p.code} · ${p.name}</h1>
-${okBox(c.req.query('ok'))}
-<div class="card"><dl>
-  <dt>Client</dt><dd>${p.client_name ?? '—'}</dd>
-  <dt>Type</dt><dd>${p.project_type}</dd>
-  <dt>Status</dt><dd>${p.status.replaceAll('_', ' ')}</dd>
-  <dt>Site</dt><dd>${[p.site_address, p.city].filter(Boolean).join(', ') || '—'}</dd>
-  <dt>Carpet area</dt><dd>${p.carpet_area_sqft ? `${Number(p.carpet_area_sqft)} sq ft` : '—'}</dd>
-  <dt>Budget</dt><dd>${money(p.budget_amount) || '—'}</dd>
-  <dt>Dates</dt><dd>${p.start_date ? `start ${fmtDate(p.start_date)}` : ''}${p.target_handover_date ? ` · handover ${fmtDate(p.target_handover_date)}` : ''}${!p.start_date && !p.target_handover_date ? '—' : ''}</dd>
-  <dt>Notes</dt><dd>${p.notes ?? '—'}</dd>
-</dl><p style="margin:14px 0 0"><a class="btn light" href="/projects/${encodeURIComponent(p.code)}/edit">Edit details</a></p></div>
-
-<h2>What a project holds</h2>
-<p class="muted small">Every part below is already in the database with its rules. The screens come one at a time, in this order.</p>
-<div class="parts">
-${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]}</span> <b>${part.title}</b></div>
-<div class="small muted">${part.what}</div>
-<div style="margin-top:6px">${part.href
-  ? html`<a class="btn light" href="/projects/${encodeURIComponent(p.code)}/${part.href}">Open</a>`
-  : html`<span class="tag ${i === nextPart ? 'next' : ''}">${i === nextPart ? 'next screen' : 'screen later'}</span>`}</div></div>`)}
-</div>`;
+    const facts = [p.client_name, p.project_type, p.status.replaceAll('_', ' '), [p.site_address, p.city].filter(Boolean).join(', '),
+      p.carpet_area_sqft ? `${Number(p.carpet_area_sqft)} sq ft` : '', money(p.budget_amount),
+      p.start_date ? `start ${fmtDate(p.start_date)}` : '', p.target_handover_date ? `handover ${fmtDate(p.target_handover_date)}` : ''].filter(Boolean);
+    const taskList = (rows: Record<string, any>[]) => html`${rows.slice(0, 4).map((t) => html`<div class="small"><a href="${base}/tasks/${t.task_no}">#${t.task_no} ${t.name}</a></div>`)}
+${rows.length > 4 ? html`<div class="small muted">and ${rows.length - 4} more</div>` : ''}`;
+    const st = stageNow.rows[0];
+    const pr = problems.rows[0];
+    const built = PARTS.map((part, i) => ({ ...part, n: counts[i] })).filter((part) => part.href);
+    const later = PARTS.filter((part) => !part.href);
+    const body = html`${projectBar(p)}${okBox(c.req.query('ok'))}
+<p class="small" style="margin-top:-6px">${facts.join(' · ') || 'No details yet.'} · <a href="${base}/edit">Edit details</a></p>
+${p.notes ? html`<p class="small muted" style="margin-top:-6px">${p.notes}</p>` : ''}
+<div class="now">
+<a class="tile" href="${base}/stages"><span class="small muted">Stage now</span><b>${st ? st.name : 'No plan yet'}</b>
+<span class="small muted">${st ? (st.status === 'in_progress' ? 'in progress' : 'next to start') : 'set dates on the Stages page'}</span></a>
+<div class="tile"><a href="${base}/tasks" class="small muted">Ready to start</a><b>${ready.rowCount}</b>${taskList(ready.rows)}</div>
+<div class="tile"><a href="${base}/tasks" class="small muted">Under way</a><b>${underWay.rowCount}</b>${taskList(underWay.rows)}</div>
+<a class="tile" href="${base}/problems"><span class="small muted">Open problems</span><b>${pr.n}</b>
+<span class="small ${Number(pr.bad) ? 'warn' : 'muted'}">${Number(pr.bad) ? `${pr.bad} high or critical` : 'none serious'}</span></a>
+</div>
+<h2>Sections</h2>
+<div class="parts">${built.map((part) => html`<a class="part" href="${base}/${part.href}"><div><span class="n">${part.n}</span> <b>${part.title}</b></div>
+<div class="small muted">${part.what}</div></a>`)}</div>
+<p class="small muted" style="margin-top:14px">Still to come: ${later.map((part, i) => html`${i ? ', ' : ''}${part.title}${i === 0 ? ' (next)' : ''}`)}.</p>`;
     return c.html(page(p.code, 'projects', body));
   });
 
@@ -163,7 +173,7 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
     const f: Form = Object.fromEntries(Object.entries({
       ...p, client_id: p.client_id ?? '', start_date: iso(p.start_date), target_handover_date: iso(p.target_handover_date),
     }).map(([k, val]) => [k, val == null ? '' : String(val)]));
-    return c.html(page(`Edit ${p.code}`, 'projects', html`<p class="small"><a href="/projects">Projects</a> / <a href="/projects/${encodeURIComponent(p.code)}">${p.code}</a> /</p>
+    return c.html(page(`Edit ${p.code}`, 'projects', html`${projectBar(p, 'Edit details')}
 <h1>Edit ${p.code}</h1>${await projectForm(f, `/projects/${encodeURIComponent(p.code)}/edit`, 'Save changes')}`));
   });
 

@@ -9,7 +9,7 @@ import { today } from '../scripts/lib/cli.ts';
 import { emptyInput, type IntakeInput } from '../scripts/lib/intake.ts';
 import { type Form, type Row, findProject, isoDate, str } from './data.ts';
 import { SHORTHAND_GUIDE, checkExcel, checkPaste, discardBatch, errorsHtml, planHtml, saveBatch, saveOne, vocabOf, type Checked } from './intake-web.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const MAX_UPLOAD = 5 * 1024 * 1024;
@@ -17,7 +17,7 @@ const METHOD = { paste: 'pasted notes', excel: 'Excel', form: 'form' } as Record
 
 export function addVisitRoutes(app: Hono, pool: pg.Pool): void {
   const crumbs = (p: Row, extra?: Html) =>
-    html`<p class="small"><a href="/projects">Projects</a> / <a href="/projects/${encodeURIComponent(p.code)}">${p.code}</a> / ${extra ?? ''}</p>`;
+    projectBar(p, extra);
   const visitsUrl = (p: Row) => `/projects/${encodeURIComponent(p.code)}/visits`;
   const visitUrl = (p: Row, id: number | string) => `${visitsUrl(p)}/${id}`;
   const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}?${kind}=${encodeURIComponent(msg)}`;
@@ -51,7 +51,7 @@ ${textarea('notes', 'Notes', f.notes)}`;
              (SELECT count(*) FROM observation o WHERE o.site_visit_id = v.id) AS problems
         FROM site_visit v LEFT JOIN person pe ON pe.id = v.led_by_person_id
        WHERE v.project_id = $1 ORDER BY v.visit_date DESC, v.id DESC`, [p.id])).rows as Row[];
-    const body = html`${crumbs(p)}<h1>Site visits · ${p.code}</h1>
+    const body = html`${crumbs(p)}<h1>Site visits</h1>
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <p class="muted">Each trip to site. Open a visit to record its rooms, measurements and problems.</p>
 ${rows.length ? html`<table><tr><th>Date</th><th>Purpose</th><th>Led by</th><th>Who else came</th><th>Measurements</th><th>Problems</th></tr>

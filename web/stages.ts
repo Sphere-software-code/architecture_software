@@ -4,7 +4,7 @@ import { html } from 'hono/html';
 import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
-import { dbMessage, errorBox, fmtDate, okBox, page } from './ui.ts';
+import { dbMessage, errorBox, fmtDate, okBox, page, projectBar } from './ui.ts';
 
 const STATUSES: [string, string][] = [['not_started', 'not started'], ['in_progress', 'in progress'], ['done', 'done'], ['skipped', 'skipped']];
 const DAY = 86_400_000;
@@ -84,8 +84,8 @@ table.plan td{padding:6px}
     const code = encodeURIComponent(p.code);
     const warn = checks(rows, isoDate(p.target_handover_date));
     const done = rows.filter((r) => r.status === 'done' || r.status === 'skipped').length;
-    const body = html`${CSS}<p class="small"><a href="/projects">Projects</a> / <a href="/projects/${code}">${p.code}</a> /</p>
-<h1>Stages plan · ${p.code}</h1>
+    const body = html`${CSS}${projectBar(p)}
+<h1>Stages plan</h1>
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <p class="muted">${done} of ${rows.length} stages done or skipped.${p.target_handover_date ? ` Target handover ${fmtDate(p.target_handover_date)}.` : ''}
 Setting a stage to <b>in progress</b> or <b>done</b> fills in today's date as its actual start or end if those are empty.</p>

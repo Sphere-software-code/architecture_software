@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { allowed } from '../scripts/lib/vocab.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { vocabOf } from './intake-web.ts';
-import { dbMessage, errorBox, fmtTime, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, fmtTime, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const STATUS_TEXT: Record<string, string> = {
@@ -40,7 +40,7 @@ const pill = (status: string) => html`<span class="rv ${status}">${STATUS_TEXT[s
 
 export function addDrawingRoutes(app: Hono, pool: pg.Pool): void {
   const base = (p: Row) => `/projects/${encodeURIComponent(p.code)}`;
-  const crumbs = (p: Row, extra?: Html) => html`<p class="small"><a href="/projects">Projects</a> / <a href="${base(p)}">${p.code}</a> / ${extra ?? ''}</p>`;
+  const crumbs = (p: Row, extra?: Html) => projectBar(p, extra);
   const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}?${kind}=${encodeURIComponent(msg)}`;
   const withProject = (h: (c: Context, p: Row) => Promise<Response>) => async (c: Context) => {
     const p = await findProject(pool, c.req.param('code')!);
@@ -83,7 +83,7 @@ ${textarea('notes', 'Notes', f.notes)}`;
     const behind = rows.filter((r) => r.gfc_code && r.latest_code !== r.gfc_code).length;
     const l = await lists(p);
     const f: Form = keep ?? { discipline: 'interior', first_revision: 'R0' };
-    const body = html`${CSS}${crumbs(p)}<h1>Drawings · ${p.code}</h1>${okBox(c.req.query('ok'))}${errorBox(error ?? c.req.query('err'))}
+    const body = html`${CSS}${crumbs(p)}<h1>Drawings</h1>${okBox(c.req.query('ok'))}${errorBox(error ?? c.req.query('err'))}
 <p class="muted">The drawing register. Site works only from the revision marked <b>GFC</b> (Good for Construction): one per drawing,
 and issuing a newer one marks the old one superseded.</p>
 ${rows.length ? html`<p class="small">${rows.length} drawing${rows.length === 1 ? '' : 's'} · ${onSite} issued for construction${behind ? html` · <span class="behind">${behind} with a newer revision not yet on site</span>` : ''}</p>

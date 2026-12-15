@@ -68,6 +68,8 @@ Then open http://localhost:8181. Screens are added one section at a time:
 
 How a studio runs a project, how each role would use these screens, and what the app still lacks: docs/RESEARCH.md.
 
+Every project screen has the same menu (Overview, Team, Stages, Site visits, Rooms, Problems, Tasks, Vendors, Drawings). The overview opens with what needs attention: the stage now, tasks ready to start and under way, open problems. Tables scroll on their own on a phone.
+
 `npm run web -- --test` runs it on the test database.
 
 ## Getting data in

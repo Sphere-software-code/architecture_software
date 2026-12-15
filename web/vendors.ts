@@ -5,7 +5,7 @@ import { Hono, type Context } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { type Form, type Row, findProject, str } from './data.ts';
-import { dbMessage, errorBox, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { dbMessage, errorBox, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const DOES = ['design', 'supply', 'install', 'maintain'] as const;
 const doesText = (r: Row) => DOES.filter((d) => r[`does_${d}`]).join(', ');
@@ -216,8 +216,8 @@ export function addProjectVendorRoutes(app: Hono, pool: pg.Pool): void {
     const withVendor = tasks.filter((t) => t.vendors).length;
     const needs = tasks.filter((t) => t.trade_id && !t.vendors && !['done', 'verified'].includes(t.status));
 
-    const body = html`<p class="small"><a href="/projects">Projects</a> / <a href="${base(p)}">${p.code}</a> /</p>
-<h1>Vendors on tasks · ${p.code}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+    const body = html`${projectBar(p)}
+<h1>Vendors on tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <div class="card small"><b>Rules the database keeps</b><ul style="margin:6px 0 0;padding-left:18px">
 <li>A vendor can only be put on a task whose trade they are set up for (on the <a href="/vendors">Vendors</a> page).</li>
 <li>A task's trade can't be changed to one its vendors don't have.</li>
