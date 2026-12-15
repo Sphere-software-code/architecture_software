@@ -1,5 +1,5 @@
-// Allowed values come from the database's own CHECK constraints, so the importers, the Excel
-// template and the Claude prompt can never drift from the schema.
+// Allowed values come from the database's own CHECK constraints, so the importers and the Excel
+// template can never drift from the schema.
 import type pg from 'pg';
 
 export type Db = pg.Pool | pg.PoolClient;

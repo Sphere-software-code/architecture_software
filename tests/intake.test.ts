@@ -10,7 +10,7 @@ import { loadVocab } from '../scripts/lib/vocab.ts';
 import { commitPlan, contextFor, createBatch, emptyInput, validate } from '../scripts/lib/intake.ts';
 import { buildTemplate } from '../scripts/excel-template.ts';
 import { readWorkbook } from '../scripts/import-excel.ts';
-import { toInput, type ParsedNotes } from '../scripts/paste.ts';
+import { parseShorthand } from '../scripts/lib/shorthand.ts';
 
 after(() => pool.end());
 
@@ -33,16 +33,19 @@ test('validation reports every problem by section, row and field', async () => {
 });
 
 test('paste: the example notes become a room, three window sizes and a crack, traced to one batch', async () => {
-  const parsed: ParsedNotes = JSON.parse(await readFile(join(import.meta.dirname, 'fixtures', 'site-notes.parsed.json'), 'utf8'));
+  const notes = await readFile(join(import.meta.dirname, 'fixtures', 'site-notes.txt'), 'utf8');
   await rolledBack(async (c) => {
     const p = await makeProject(c, 'T-PASTE');
     const vocab = await loadVocab(c);
-    const { plan, errors } = validate(toInput(parsed, 'tape'), await contextFor(c, vocab, p, 'tape'));
+    const ctx = await contextFor(c, vocab, p, 'tape');
+    const parsed = parseShorthand(notes, vocab, ctx.existingSpaces);
+    assert.deepEqual(parsed.errors, []);
+    const { plan, errors } = validate(parsed.input, ctx);
     assert.deepEqual(errors, []);
     assert.deepEqual([plan.spaces[0].length?.mm, plan.spaces[0].width?.mm], [4420, 3658]);
     assert.deepEqual(plan.measurements.map((m) => [m.dimension, m.value_mm]), [['width', 1219], ['height', 1524], ['sill_height', 762]]);
 
-    const batchId = await createBatch(c, { project_id: p, method: 'paste', raw_text: 'Living 14\'6 x 12\' ...' });
+    const batchId = await createBatch(c, { project_id: p, method: 'paste', raw_text: notes, parser: 'shorthand v1' });
     const counts = await commitPlan(c, plan, { batchId, projectId: p, visit: { date: '2026-12-16', purpose: 'survey', led_by: null }, source: 'tape' });
     assert.equal(counts.measurements, 5); // 3 window sizes + the room's length and width
     assert.equal(counts.observations, 1);

@@ -28,8 +28,6 @@ if [ ! -f .env ]; then
   cat > .env <<ENV
 DATABASE_URL=postgres://$ROLE:$PW@127.0.0.1:5432/architecture_software
 TEST_DATABASE_URL=postgres://$ROLE:$PW@127.0.0.1:5432/architecture_software_test
-# Phase 3 (paste-and-parse) will need this:
-ANTHROPIC_API_KEY=
 ENV
   chmod 600 .env
 fi

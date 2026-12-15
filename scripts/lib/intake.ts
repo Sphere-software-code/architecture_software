@@ -218,16 +218,16 @@ export function printTable(title: string, rows: Record<string, unknown>[]): void
 
 const dim = (d: Dim | null) => (d ? `${d.mm} mm (${formatFtIn(d.mm)}) ← ${d.raw}` : '');
 
-export function preview(plan: Plan): void {
+export function preview(plan: Plan, rowWord: 'row' | 'line' = 'row'): void {
   printTable('Spaces', plan.spaces.map((s) => ({
-    row: s.row, name: s.name, type: s.space_type, floor: s.floor_label, length: dim(s.length), width: dim(s.width), height: dim(s.height),
+    [rowWord]: s.row, name: s.name, type: s.space_type, floor: s.floor_label, length: dim(s.length), width: dim(s.width), height: dim(s.height),
   })));
   printTable('Measurements', plan.measurements.map((m) => ({
-    row: m.row, space: m.space, element: [m.element_type, m.element_label].filter(Boolean).join(' '), dimension: m.dimension,
+    [rowWord]: m.row, space: m.space, element: [m.element_type, m.element_label].filter(Boolean).join(' '), dimension: m.dimension,
     mm: m.value_mm, 'ft-in': formatFtIn(m.value_mm), typed: m.raw_text, source: m.source,
   })));
   printTable('Observations', plan.observations.map((o) => ({
-    row: o.row, space: o.space, category: o.category, severity: o.severity, description: o.description, where: o.location_detail, action: o.action_needed,
+    [rowWord]: o.row, space: o.space, category: o.category, severity: o.severity, description: o.description, where: o.location_detail, action: o.action_needed,
   })));
   printTable('Vendors', plan.vendors.flatMap((v) => v.trades.map((t) => ({
     row: t.row, vendor: v.name, status: v.existing_id ? `existing #${v.existing_id}` : 'new', trade: t.trade,
@@ -236,9 +236,12 @@ export function preview(plan: Plan): void {
   }))));
 }
 
-export function printErrors(errors: RowError[]): void {
+export function printErrors(errors: RowError[], rowWord: 'row' | 'line' = 'row'): void {
   console.log(`\n${errors.length} problem(s) found. Nothing was written.`);
-  for (const e of errors) console.log(`  ${e.section} row ${e.row}${e.field ? ` [${e.field}]` : ''}: ${e.message}`);
+  for (const e of errors) {
+    const where = rowWord === 'line' ? `line ${e.row}` : `${e.section} row ${e.row}`;
+    console.log(`  ${where}${e.field ? ` [${e.field}]` : ''}: ${e.message}`);
+  }
 }
 
 // ---------------------------------------------------------------- intake_batch

@@ -27,8 +27,7 @@ npm test                  # migrate + seed architecture_software_test, then run 
 npm run typecheck
 ```
 
-`.env` (gitignored, see `.env.example`) holds `DATABASE_URL`, `TEST_DATABASE_URL` and, from Phase 3,
-`ANTHROPIC_API_KEY`.
+`.env` (gitignored, see `.env.example`) holds `DATABASE_URL` and `TEST_DATABASE_URL`.
 
 ## Look at the data
 
@@ -78,18 +77,34 @@ supply, install, maintain), with dropdowns from the database's own allowed value
 problem by sheet and row and writes nothing until there are none and you say yes. Use `--visit <id>` to add
 to an existing site visit instead of creating one. A vendors-only file needs no `--project`.
 
-**3. Paste and parse with Claude**
+**3. Paste notes written in shorthand (no AI)**
 
 ```sh
 npm run paste -- --project SPH-1                     # paste notes, end with a line holding just a dot
 npm run paste -- --project SPH-1 --file notes.txt
+npm run paste -- --project SPH-1 --file notes.txt --check   # preview only, nothing saved
 ```
-Needs `ANTHROPIC_API_KEY` in `.env` (model `claude-opus-5-5`; set `PASTE_MODEL` to change it). The notes are saved
-in `intake_batch` first, whatever happens next. Claude finds the rooms, measurements and observations and copies
-every length exactly as written; the conversion to mm is done by the same parser as the other two methods, so
-the arithmetic is never the model's. You get a preview (mm, back to feet-inches, and the text as typed) plus a
-list of the assumptions Claude made, and nothing is written until you say yes. Saying no leaves the batch
-`rejected` with the notes kept. `--from-json parsed.json` skips Claude and uses a saved parse.
+Fixed rules, so the same notes always give the same rows, and anything the rules can't read is reported by
+line instead of guessed. The notes are saved in `intake_batch` first; you get a preview and nothing is
+written until you say yes (saying no leaves the batch `rejected`, notes kept).
+
+| Write | Means |
+|---|---|
+| `Living 14'6 x 12'` | a room: name, then length x width; add `x 9'6` or `h 9'6` for height |
+| `W1 window 4' x 5' sill 2'6` | an item in the current room: label and/or element, sizes, then named sizes |
+| `D1 3' x 7'` | the label alone is enough for W (window), D (door), O (opening), B (beam), C (column), N (niche), S (shaft) |
+| `beam depth 1'2` | named sizes: `sill`, `lintel`, `h`, `w`, `l`, `depth`, `dia`, `offset`, `thk` |
+| `ceiling 9'` | a ceiling's single size is its height |
+| `crack high: near balcony door -> fill and repaint` | a problem: category, optional severity (`low`, `medium`, `high`, `critical`, or `minor`, `major`, `urgent`), text, optional `->` action; no severity means medium, and the preview says so |
+| `Kitchen` | a room name alone switches to that room (or adds it, without sizes) |
+| `# anything` | ignored |
+
+For a window, door or opening `A x B` is width x height; for a wall, length x height; for a beam or column,
+width x depth. Items can also follow a room on one line, separated by commas:
+`Living 14'6 x 12', window W1 4' x 5' sill 2'6, crack near balcony door`.
+Problem words: crack, damp/seepage, leak, structural, electrical, plumbing, damage/broken/chipped, uneven,
+pest/termite, existing, note. Start a problem line with one of them; use a colon if the text contains sizes
+(`crack: 2' long above door`).
 
 To compare the methods afterwards:
 

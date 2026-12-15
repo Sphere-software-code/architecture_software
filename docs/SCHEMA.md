@@ -298,9 +298,9 @@ Something a studio person should look at: `kind` (`task_unblocked`, `approval_re
 | status | `received` → `parsed` → `reviewed` → `committed`, or `rejected`; `committed_at` / `rejected_at` are required exactly for those statuses |
 | raw_text | exactly what was pasted or typed, kept forever |
 | source_filename, source_sha256 | for Excel files |
-| parsed | the JSON the parser or Claude produced |
+| parsed | the rows the importer or shorthand parser produced |
 | errors | row-level validation errors shown before anything is written |
-| parser | which importer or model did the parsing |
+| parser | which importer did the parsing (`import-excel v1`, `shorthand v1`, `form v1`) |
 
 Rows that carry `intake_batch_id`: `vendor`, `space`, `site_visit`, `measurement`, `observation`, `file`, `message`.
 
