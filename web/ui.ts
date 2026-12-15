@@ -42,7 +42,7 @@ dd{margin:0}
 `;
 
 export function page(title: string, active: string, body: Html | string): Html {
-  const nav = [['/projects', 'Projects', 'projects']];
+  const nav = [['/projects', 'Projects', 'projects'], ['/people', 'People', 'people']];
   return html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Architecture software</title><style>${raw(CSS)}</style></head>
@@ -85,6 +85,10 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   project_code_check: 'Code cannot be blank.',
   project_name_check: 'Project name cannot be blank.',
   client_name_check: 'Client name cannot be blank.',
+  person_email_uq: 'Someone else already has that email.',
+  person_full_name_check: 'Name cannot be blank.',
+  project_member_pkey: 'They are already on this team.',
+  project_member_check: 'The left date is before the date they joined.',
 };
 
 export function dbMessage(e: unknown): string {

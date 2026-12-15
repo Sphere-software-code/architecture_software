@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { databaseUrl, dbName, makePool } from '../scripts/db.ts';
 import { projectRoutes } from './projects.ts';
+import { peopleRoutes } from './people.ts';
 
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
@@ -13,6 +14,7 @@ const pool = makePool(url);
 const app = new Hono();
 app.get('/', (c) => c.redirect('/projects'));
 app.route('/projects', projectRoutes(pool));
+app.route('/people', peopleRoutes(pool));
 app.onError((err, c) => {
   console.error(err);
   return c.text(`Something went wrong: ${err.message}`, 500);

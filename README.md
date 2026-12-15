@@ -58,7 +58,8 @@ ssh -t -L 8181:127.0.0.1:8181 root@YOUR_SERVER_IP "cd ~/architecture_software &&
 Then open http://localhost:8181. Screens are added one section at a time:
 
 1. Projects: list, add, edit, and a project page showing every part a project holds (done)
-2. Team, 3. Stages plan, 4. Site visits, rooms, measurements and problems, 5. Tasks, ... (next, in the order on the project page)
+2. People (the studio's staff) and each project's Team (done)
+3. Stages plan, 4. Site visits, rooms, measurements and problems, 5. Tasks, ... (next, in the order on the project page)
 
 `npm run web -- --test` runs it on the test database.
 

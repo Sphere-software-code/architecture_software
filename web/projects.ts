@@ -4,13 +4,15 @@ import { html } from 'hono/html';
 import type pg from 'pg';
 import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
 import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html } from './ui.ts';
+import { findProject as lookup } from './data.ts';
+import { addTeamRoutes } from './team.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
 
 /** Each part of a project, in the order the screens for them will be built. */
-const PARTS: { key: string; title: string; what: string; sql: string }[] = [
-  { key: 'team', title: 'Team', what: 'Who from the studio works on it, and in what role. Task owners must be on the team.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1' },
+const PARTS: { key: string; title: string; what: string; sql: string; href?: string }[] = [
+  { key: 'team', title: 'Team', what: 'Who from the studio works on it, and in what role. Task owners must be on the team.', sql: 'SELECT count(*) FROM project_member WHERE project_id = $1 AND left_on IS NULL', href: 'team' },
   { key: 'stages', title: 'Stages plan', what: 'The 10 stages (Brief → Handover) with planned and actual dates.', sql: 'SELECT count(*) FROM project_stage WHERE project_id = $1' },
   { key: 'visits', title: 'Site visits', what: 'Each trip to site. Measurements and problems are recorded against a visit.', sql: 'SELECT count(*) FROM site_visit WHERE project_id = $1' },
   { key: 'spaces', title: 'Rooms', what: 'Rooms and areas with their sizes in mm; area in sq ft is worked out.', sql: 'SELECT count(*) FROM space WHERE project_id = $1' },
@@ -85,11 +87,7 @@ export function projectRoutes(pool: pg.Pool): Hono {
     }
   }
 
-  async function findProject(code: string) {
-    const r = await pool.query(
-      `SELECT p.*, c.name AS client_name FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE lower(p.code) = lower($1)`, [code]);
-    return r.rows[0] as Record<string, any> | undefined;
-  }
+  const findProject = (code: string) => lookup(pool, code);
 
   app.get('/', async (c) => {
     const rows = (await pool.query(`
@@ -124,6 +122,7 @@ ${await projectForm({}, '/projects', 'Add project')}`;
     const p = await findProject(c.req.param('code'));
     if (!p) return c.html(page('Not found', 'projects', html`<p>No project with that code. <a href="/projects">All projects</a></p>`), 404);
     const counts = await Promise.all(PARTS.map(async (part) => Number((await pool.query(part.sql, [p.id])).rows[0].count)));
+    const nextPart = PARTS.findIndex((part) => !part.href);
     const money = (n: string | null) => (n == null ? '' : `₹${Number(n).toLocaleString('en-IN')}`);
     const body = html`<p class="small"><a href="/projects">Projects</a> /</p>
 <h1>${p.code} · ${p.name}</h1>
@@ -140,11 +139,13 @@ ${okBox(c.req.query('ok'))}
 </dl><p style="margin:14px 0 0"><a class="btn light" href="/projects/${encodeURIComponent(p.code)}/edit">Edit details</a></p></div>
 
 <h2>What a project holds</h2>
-<p class="muted small">Every part below is already in the database with its rules. The screens for them come one at a time, in this order.</p>
+<p class="muted small">Every part below is already in the database with its rules. The screens come one at a time, in this order.</p>
 <div class="parts">
 ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]}</span> <b>${part.title}</b></div>
 <div class="small muted">${part.what}</div>
-<div style="margin-top:6px"><span class="tag ${i === 0 ? 'next' : ''}">${i === 0 ? 'next screen' : 'screen later'}</span></div></div>`)}
+<div style="margin-top:6px">${part.href
+  ? html`<a class="btn light" href="/projects/${encodeURIComponent(p.code)}/${part.href}">Open</a>`
+  : html`<span class="tag ${i === nextPart ? 'next' : ''}">${i === nextPart ? 'next screen' : 'screen later'}</span>`}</div></div>`)}
 </div>`;
     return c.html(page(p.code, 'projects', body));
   });
@@ -172,5 +173,6 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
     }
   });
 
+  addTeamRoutes(app, pool);
   return app;
 }
