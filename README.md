@@ -45,6 +45,23 @@ To record who made a change in the activity log, start your transaction with
 The rules the database enforces, and the task template set, are listed at the end of
 [SCHEMA.md](docs/SCHEMA.md#rules-enforced-in-the-database).
 
+## Website (private)
+
+A server-rendered site on top of the same database and rules. It listens on 127.0.0.1:8181 only, so
+nothing is public: open it through an SSH tunnel. From your laptop, this starts the site and the tunnel
+together (Ctrl-C stops both):
+
+```sh
+ssh -t -L 8181:127.0.0.1:8181 root@YOUR_SERVER_IP "cd ~/architecture_software && npm run web"
+```
+
+Then open http://localhost:8181. Screens are added one section at a time:
+
+1. Projects: list, add, edit, and a project page showing every part a project holds (done)
+2. Team, 3. Stages plan, 4. Site visits, rooms, measurements and problems, 5. Tasks, ... (next, in the order on the project page)
+
+`npm run web -- --test` runs it on the test database.
+
 ## Getting data in
 
 First add the project (once):

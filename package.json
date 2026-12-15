@@ -15,10 +15,13 @@
     "excel-template": "node --env-file-if-exists=.env scripts/excel-template.ts",
     "import-excel": "node --env-file-if-exists=.env scripts/import-excel.ts",
     "paste": "node --env-file-if-exists=.env scripts/paste.ts",
-    "add-project": "node --env-file-if-exists=.env scripts/add-project.ts"
+    "add-project": "node --env-file-if-exists=.env scripts/add-project.ts",
+    "web": "node --env-file-if-exists=.env web/server.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.12",
     "exceljs": "^4.4.0",
+    "hono": "^5.0.3",
     "pg": "^8.23.1"
   },
   "devDependencies": {

@@ -1,0 +1,101 @@
+// Page layout and small form helpers. Plain server-rendered HTML, no build step, no branding.
+import { html, raw } from 'hono/html';
+
+type Html = ReturnType<typeof html>;
+export type { Html };
+
+const CSS = `
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1d1f;background:#f6f6f4}
+header{background:#fff;border-bottom:1px solid #e2e2de;padding:10px 20px;display:flex;gap:20px;align-items:baseline;flex-wrap:wrap}
+header b{font-size:16px}
+header a{color:#444;text-decoration:none}
+header a.on{color:#000;font-weight:600}
+main{max-width:1100px;margin:0 auto;padding:20px}
+h1{font-size:22px;margin:4px 0 16px}
+h2{font-size:17px;margin:28px 0 10px}
+a{color:#1a56b0}
+.muted{color:#6b6b6b}
+.small{font-size:13px}
+.card{background:#fff;border:1px solid #e2e2de;border-radius:8px;padding:16px 18px;margin-bottom:16px}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid #e2e2de;border-radius:8px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #eeeeea;vertical-align:top}
+th{background:#fafaf8;font-weight:600;font-size:13px;color:#555}
+tr:last-child td{border-bottom:0}
+form.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:#444;gap:4px}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #c9c9c4;border-radius:6px;background:#fff;width:100%}
+textarea{min-height:90px}
+button,.btn{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid #1d1d1f;background:#1d1d1f;color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.light{background:#fff;color:#1d1d1f}
+.err{background:#fdecea;border:1px solid #f3b8b1;color:#8a1c12;padding:10px 14px;border-radius:6px;margin-bottom:14px;white-space:pre-wrap}
+.ok{background:#e8f5e9;border:1px solid #b5dcb8;color:#1d5e22;padding:10px 14px;border-radius:6px;margin-bottom:14px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0}
+dt{color:#666}
+dd{margin:0}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.part{background:#fff;border:1px solid #e2e2de;border-radius:8px;padding:12px 14px}
+.part .n{font-size:22px;font-weight:600}
+.tag{font-size:12px;padding:1px 7px;border-radius:10px;background:#eee;color:#555}
+.tag.next{background:#fff4d6;color:#7a5600}
+.req{color:#b3261e}
+`;
+
+export function page(title: string, active: string, body: Html | string): Html {
+  const nav = [['/projects', 'Projects', 'projects']];
+  return html`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · Architecture software</title><style>${raw(CSS)}</style></head>
+<body><header><b>Architecture software</b>
+${nav.map(([href, label, key]) => html`<a href="${href}" class="${key === active ? 'on' : ''}">${label}</a>`)}
+</header><main>${body}</main></body></html>`;
+}
+
+export const errorBox = (msg: string | null | undefined) => (msg ? html`<div class="err">${msg}</div>` : '');
+export const okBox = (msg: string | null | undefined) => (msg ? html`<div class="ok">${msg}</div>` : '');
+
+type Val = string | number | null | undefined;
+const v = (x: Val) => (x == null ? '' : String(x));
+
+export function input(name: string, label: string, value: Val, opts: { type?: string; required?: boolean; placeholder?: string; step?: string } = {}): Html {
+  return html`<label>${label}${opts.required ? html` <span class="req">*</span>` : ''}
+<input name="${name}" type="${opts.type ?? 'text'}" value="${v(value)}" ${opts.required ? raw('required') : ''}
+ placeholder="${opts.placeholder ?? ''}" ${opts.step ? raw(`step="${opts.step}"`) : ''}></label>`;
+}
+
+export function select(name: string, label: string, options: (string | [string, string])[], value: Val, opts: { blank?: string; required?: boolean } = {}): Html {
+  const opt = (o: string | [string, string]) => {
+    const [val, text] = Array.isArray(o) ? o : [o, o.replaceAll('_', ' ')];
+    return html`<option value="${val}" ${val === v(value) ? raw('selected') : ''}>${text}</option>`;
+  };
+  return html`<label>${label}${opts.required ? html` <span class="req">*</span>` : ''}<select name="${name}">
+${opts.blank !== undefined ? html`<option value="">${opts.blank}</option>` : ''}${options.map(opt)}</select></label>`;
+}
+
+export function textarea(name: string, label: string, value: Val): Html {
+  return html`<label>${label}<textarea name="${name}">${v(value)}</textarea></label>`;
+}
+
+/** Postgres error → one readable sentence (the database's own messages are written for people). */
+const CONSTRAINT_MESSAGES: Record<string, string> = {
+  project_code_key: 'A project with that code already exists. Pick another code.',
+  project_check: 'The target handover date is before the start date.',
+  project_carpet_area_sqft_check: 'Carpet area must be more than 0.',
+  project_budget_amount_check: 'Budget cannot be negative.',
+  project_code_check: 'Code cannot be blank.',
+  project_name_check: 'Project name cannot be blank.',
+  client_name_check: 'Client name cannot be blank.',
+};
+
+export function dbMessage(e: unknown): string {
+  const err = e as { code?: string; message?: string; constraint?: string; detail?: string };
+  if (err.constraint && CONSTRAINT_MESSAGES[err.constraint]) return CONSTRAINT_MESSAGES[err.constraint];
+  if (err.code === '23505') return `That already exists (${err.constraint ?? 'duplicate'}).`;
+  if (err.code === '23514' && err.constraint) return `A value is not allowed (${err.constraint}).`;
+  if (err.code === '22007' || err.code === '22008') return 'A date is not valid.';
+  if (err.code === '22P02') return 'A number is not valid.';
+  return err.message ?? String(e);
+}
+
+export const fmtDate = (d: Date | string | null) =>
+  d == null ? '' : typeof d === 'string' ? d : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
