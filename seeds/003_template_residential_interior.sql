@@ -5,7 +5,7 @@
 -- Idempotent: steps are upserted by step_no; the set's dependencies are rebuilt from the list below.
 
 INSERT INTO task_template_set (code, name, description) VALUES
-  ('residential_interior', 'Residential interior', 'Full home interior: survey, services, boarding, finishes, handover')
+  ('residential_interior', 'Residential interior: site work only (first version)', 'Survey, services, boarding, finishes, handover. Replaced by residential_interior_full on 2026-12-15')
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description;
 
 INSERT INTO task_template (template_set, step_no, name, description, stage_id, trade_id)

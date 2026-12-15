@@ -1,0 +1,55 @@
+// The residential_interior_full template (seeds/004): the order the 2026-12-15 research called for.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import type pg from 'pg';
+import { pool, rolledBack, expectError, one, makeProject } from './helpers.ts';
+
+after(() => pool.end());
+
+async function copied(c: pg.PoolClient) {
+  const projectId = await makeProject(c, 'T-FULL');
+  const made = await one<{ n: number }>(c, `SELECT create_tasks_from_templates($1, 'residential_interior_full') AS n`, [projectId]);
+  const byName = new Map<string, { id: number; no: number }>(
+    (await c.query('SELECT id, task_no, name FROM task WHERE project_id = $1', [projectId])).rows.map((r) => [r.name, { id: r.id, no: r.task_no }]));
+  const waitsOn = async (name: string) => (await c.query(`
+    SELECT p.name FROM task_dependency d JOIN task p ON p.id = d.depends_on_task_id WHERE d.task_id = $1 ORDER BY p.task_no`,
+    [byName.get(name)!.id])).rows.map((r) => r.name);
+  return { projectId, made: made.n, byName, waitsOn };
+}
+
+test('copies 31 steps and 36 prerequisites; the first set is retired but kept', async () => {
+  await rolledBack(async (c) => {
+    const { projectId, made } = await copied(c);
+    assert.equal(made, 31);
+    assert.equal(Number((await one<{ n: string }>(c, 'SELECT count(*) AS n FROM task_dependency WHERE project_id = $1', [projectId])).n), 36);
+    const sets = (await c.query('SELECT code, retired_on IS NOT NULL AS retired FROM task_template_set ORDER BY code')).rows;
+    assert.deepEqual(sets, [{ code: 'residential_interior', retired: true }, { code: 'residential_interior_full', retired: false }]);
+  });
+});
+
+test('the order: design and work orders first, ceiling before floor, ponding test before tiling, final coat after fittings', async () => {
+  await rolledBack(async (c) => {
+    const { waitsOn } = await copied(c);
+    assert.deepEqual(await waitsOn('Demolition'), ['Vendor work orders']);
+    assert.deepEqual(await waitsOn('Flooring & wall tiling'), ['Waterproofing ponding test (24-48 h)', 'Wall putty & primer']);
+    assert.deepEqual(await waitsOn('Wall putty & primer'), ['False ceiling']);
+    assert.deepEqual(await waitsOn('Carpentry / modular furniture install'), ['Flooring & wall tiling', 'Check sizes for carpentry & modular']);
+    assert.deepEqual(await waitsOn('Painting final coat & touch-ups'),
+      ['Electrical final fix (switches, lights)', 'AC units install & commissioning', 'Sanitary fixtures']);
+    assert.deepEqual(await waitsOn('Handover'), ['Snag list & fixes']);
+  });
+});
+
+test('cancelling the AC work does not let the false ceiling start before the electrical first fix', async () => {
+  await rolledBack(async (c) => {
+    const { byName } = await copied(c);
+    const no = (name: string) => byName.get(name)!;
+    // Steps 1-12 form a chain: finish them in order.
+    for (let n = 1; n <= 12; n++) {
+      await c.query(`UPDATE task SET status = 'done' WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2`, [no('Brief & requirements').id, n]);
+    }
+    await c.query(`UPDATE task SET status = 'cancelled' WHERE id = $1`, [no('AC first fix (copper piping, drain)').id]);
+    await expectError(c, `UPDATE task SET status = 'in_progress' WHERE id = $1`, [no('False ceiling').id],
+      /False ceiling cannot move to in_progress: waiting on #14 Electrical first fix/);
+  });
+});

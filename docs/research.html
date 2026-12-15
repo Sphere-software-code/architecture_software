@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interior project research</title>
+<meta name="claude:search" content="A research write-up on how an interior design studio runs a home interior project from brief to handover, and what that means for a project-management app. It shows the 31-step order of work as a ladder of steps, the ten stages with client sign-offs and payment points, a table of how each role would use the app, and the gaps still open. Also known as an order of works, a fit-out sequence or a work breakdown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--red:light-dark(#d4002a,#ff6476);--grey:light-dark(#5e5e5e,#a8a8a8);--line:light-dark(#dadada,#2e2e2e);--soft:light-dark(#f3f3f3,#191919)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;border-top:10px solid var(--ink)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,4.6vw,52px)}
+h2{font-size:clamp(24px,3vw,34px);padding-top:14px;border-top:4px solid var(--ink)}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit;text-underline-offset:3px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:22px 0;border-top:1px solid var(--line)}
+.fig{padding:12px 12px 14px 0;border-bottom:1px solid var(--line)}
+.fig b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(40px,5vw,60px);line-height:1}
+.fig.hot b{color:var(--red)}
+.fig span{font-size:14px;color:var(--grey)}
+.todo{background:var(--soft);padding:16px 18px;margin-top:18px}
+.todo h3{margin:0 0 6px;font-size:17px}
+.todo ul{margin:0;padding-left:18px}.todo li{margin:4px 0}
+.cap{font-size:14px;color:var(--grey);margin:0 0 10px}
+.lr{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;padding:5px 0}
+.lr.first{border-top:1px solid var(--line);padding-top:9px;margin-top:4px}
+.st{font-weight:700;font-size:14px;padding-top:7px}
+.cs{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;border:1.5px solid var(--ink);padding:6px 10px;font-size:14px;line-height:1.3;max-width:100%}
+.chip b{font-stretch:112%}
+.chip small{flex-basis:100%;font-size:13px;color:var(--grey)}
+.chip i{font-style:normal;font-size:13px;color:var(--red);font-weight:700}
+.chip.new{border-color:var(--red)}
+.chip.sign{background:var(--ink);color:var(--bg)}
+.chip.sign small{color:inherit;opacity:.8}
+.chip.sign i{color:var(--bg);text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px}
+@media(max-width:520px){.lr{grid-template-columns:minmax(0,1fr);gap:4px}.lr:not(.first) .st{display:none}.st{padding-top:0}}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px 0;font-weight:600;font-size:15px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:16px}
+.sr{display:grid;grid-template-columns:11em minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.3fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.sr .sg{font-weight:700}
+.sr .py{color:var(--grey)}
+.shead{font-size:13px;color:var(--grey);border-bottom:2px solid var(--ink)}
+.shead span,.shead b{font-weight:600!important;color:var(--grey)}
+@media(max-width:760px){.sr{grid-template-columns:minmax(0,1fr)}.sr span:empty{display:none}.shead{display:none}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--grey);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{vertical-align:top;border-bottom:1px solid var(--line);padding:10px 10px 10px 0}
+td:last-child{color:var(--red);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.chg{list-style:none;padding:0;margin:0}
+.chg li{padding:10px 0;border-bottom:1px solid var(--line)}
+.chg b{display:block}
+.gr{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 10em;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.gr em{font-style:normal;font-weight:700;font-size:14px}
+.gr.next em{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px}
+.gr.ask{background:var(--soft);padding-inline:10px}
+.gr.ask em{color:var(--red)}
+@media(max-width:640px){.gr{grid-template-columns:minmax(0,1fr);gap:2px}}
+.src{columns:2 22em;font-size:14px;padding-left:18px;margin:0}
+.src li{margin:0 0 6px;break-inside:avoid}
+.note{font-size:14px;color:var(--grey)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--grey);font-weight:400}.stack td:empty{display:none}.stack tr{border-bottom:1px solid var(--line)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band" style="padding-bottom:12px">
+<div class="wrap top">
+<div>
+<h1>Design comes first, and the trades follow a fixed order</h1>
+<p class="lede">How an interior studio runs a home project from brief to handover, mostly as Indian residential studios describe it, and what that changed in the architecture software.</p>
+<div class="figs">
+<div class="fig"><b>31</b><span>steps in the new template, from brief to handover (was 18, site work only)</span></div>
+<div class="fig"><b>3</b><span>client sign-offs before anyone starts on site</span></div>
+<div class="fig hot"><b>5</b><span>fixes to the order on site: ceiling, putty, ponding test, size check, final coat</span></div>
+<div class="fig hot"><b>4</b><span>gaps that need your decision: phone access, money, change orders, client view</span></div>
+</div>
+<div class="todo"><h3>For you</h3><ul>
+<li>SPH-1 keeps its 18 steps from the first template. Say if you want the design steps added to it.</li>
+<li>The four decisions can wait until the screens before them are built.</li>
+<li>Say "next" for Drawings. Approvals now come straight after it.</li>
+</ul></div>
+</div>
+<div>
+<p class="cap">The new template, as the board will hold it. Each row can start once what it waits on is finished; steps side by side can run at the same time. Red borders are new or moved; black are the client's sign-offs.</p>
+<div class="lr first"><span class="st">Brief</span><div class="cs"><span class="chip new"><b>1</b> Brief &amp; requirements <i>new</i><small>start</small></span></div></div>
+<div class="lr first"><span class="st">Site survey</span><div class="cs"><span class="chip"><b>2</b> Site survey &amp; measurement <small>after 1</small></span></div></div>
+<div class="lr first"><span class="st">Concept</span><div class="cs"><span class="chip new"><b>3</b> Concept: layout options &amp; mood board <i>new</i><small>after 2</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip sign new"><b>4</b> Client sign-off: layout &amp; concept <i>new</i><small>after 3</small></span></div></div>
+<div class="lr first"><span class="st">Design development</span><div class="cs"><span class="chip new"><b>5</b> 3D views &amp; material selection <i>new</i><small>after 4</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip sign new"><b>6</b> Client sign-off: design &amp; materials <i>new</i><small>after 5</small></span></div></div>
+<div class="lr first"><span class="st">Working drawings</span><div class="cs"><span class="chip new"><b>7</b> Working drawings issued (GFC) <i>new</i><small>after 6</small></span></div></div>
+<div class="lr first"><span class="st">BOQ &amp; quotes</span><div class="cs"><span class="chip new"><b>8</b> BOQ &amp; vendor quotes <i>new</i><small>after 7</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip sign new"><b>9</b> Client sign-off: BOQ &amp; budget <i>new</i><small>after 8</small></span></div></div>
+<div class="lr first"><span class="st">Vendor appointment</span><div class="cs"><span class="chip new"><b>10</b> Vendor work orders <i>new</i><small>after 9</small></span></div></div>
+<div class="lr first"><span class="st">Execution</span><div class="cs"><span class="chip"><b>11</b> Demolition <small>after 10</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>12</b> Civil changes (walls, chasing, levelling) <small>after 11</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>13</b> Plumbing first fix <small>after 12</small></span><span class="chip"><b>14</b> Electrical first fix <small>after 12</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>15</b> AC first fix <small>after 14</small></span><span class="chip"><b>16</b> Waterproofing wet areas <small>after 13</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip new"><b>17</b> Ponding test, 24-48 h <i>new</i><small>after 16</small></span><span class="chip new"><b>18</b> False ceiling <i>moved before the floor</i><small>after 14, 15</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip new"><b>19</b> Wall putty &amp; primer <i>new</i><small>after 18</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>20</b> Flooring &amp; wall tiling <small>after 17, 19</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip new"><b>21</b> Check sizes for carpentry <i>new</i><small>after 20</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>22</b> Carpentry / modular install <small>after 20, 21</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip new"><b>23</b> Painting first coat <i>new</i><small>after 22</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>24</b> Electrical final fix <small>after 23</small></span><span class="chip"><b>25</b> AC units &amp; commissioning <small>after 23</small></span><span class="chip"><b>26</b> Sanitary fixtures <small>after 23</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip new"><b>27</b> Painting final coat &amp; touch-ups <i>new</i><small>after 24, 25, 26</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>28</b> Curtains &amp; blinds <small>after 27</small></span></div></div>
+<div class="lr"><span class="st"></span><div class="cs"><span class="chip"><b>29</b> Deep clean <small>after 27, 28</small></span></div></div>
+<div class="lr first"><span class="st">Snags</span><div class="cs"><span class="chip"><b>30</b> Snag list &amp; fixes <small>after 29</small></span></div></div>
+<div class="lr first"><span class="st">Handover</span><div class="cs"><span class="chip"><b>31</b> Handover <small>after 30</small></span></div></div>
+</div>
+</div>
+</header>
+
+<div class="band" style="padding-block:0"><div class="wrap"><nav class="scroll" aria-label="Sections">
+<a href="#stages">Stages and money</a><a href="#order">Why this order</a><a href="#roles">Who uses it</a><a href="#changed">What changed</a><a href="#gaps">Gaps</a><a href="#sources">Sources</a>
+</nav></div></div>
+
+<section class="band" id="stages"><div class="wrap">
+<h2>The client signs three times, and money follows the stages</h2>
+<p>The app's ten stages match how studios describe the job. They line up with the RIBA Plan of Work (0 Strategic definition to 7 Use) and with the Council of Architecture's fee stages (concept, preliminary drawings, working drawings and tender, construction, completion). Fees are paid by stage. Sources disagree on the percentages, so none are given here; one Indian guide says never more than 30% up front.</p>
+<div class="sr shead"><b>Stage</b><span>What happens</span><span>Sign-off</span><span>Usual payment point</span></div>
+<div class="sr"><b>Brief</b><span>Who lives there, how each room is used, budget, what must stay.</span><span class="sg"></span><span class="py">Advance or retainer on appointment</span></div>
+<div class="sr"><b>Site survey</b><span>Rooms, sizes and existing problems recorded on a visit.</span><span class="sg"></span><span class="py"></span></div>
+<div class="sr"><b>Concept</b><span>Layout options and a mood board.</span><span class="sg">Client signs: Layout &amp; concept</span><span class="py"></span></div>
+<div class="sr"><b>Design development</b><span>3D views, finishes, samples and fittings against the budget.</span><span class="sg">Client signs: Design &amp; materials</span><span class="py">Often a payment at design sign-off</span></div>
+<div class="sr"><b>Working drawings</b><span>The full set, numbered, dated and stamped Good for Construction.</span><span class="sg"></span><span class="py">Often a payment on working drawings</span></div>
+<div class="sr"><b>BOQ &amp; quotes</b><span>Bill of quantities priced, vendor quotes compared.</span><span class="sg">Client signs: BOQ &amp; budget</span><span class="py"></span></div>
+<div class="sr"><b>Vendor appointment</b><span>Work orders: scope, rates and dates for each trade.</span><span class="sg"></span><span class="py"></span></div>
+<div class="sr"><b>Execution</b><span>The trades in order, with checks and daily photos.</span><span class="sg"></span><span class="py">Running payments as work is done</span></div>
+<div class="sr"><b>Snags</b><span>Every room walked; each defect listed and fixed.</span><span class="sg"></span><span class="py"></span></div>
+<div class="sr"><b>Handover</b><span>Walkthrough, keys, warranties and manuals.</span><span class="sg"></span><span class="py">Balance at handover</span></div>
+<p class="note" style="margin-top:12px">Signing off early cuts later revisions. Site work is built only from drawings stamped Good for Construction (GFC), numbered and dated, with one current revision; a change made on site goes back through the studio.</p>
+</div></section>
+
+<section class="band" id="order" style="background:var(--soft)"><div class="wrap">
+<h2>Top-down, and dirty work before clean</h2>
+<div class="cols">
+<ul class="chg">
+<li><b>False ceiling before the floor</b>Dusty overhead work and scaffolding stay off the finished floor. Some contractors tile first; the more detailed source puts the ceiling first, and so does the template.</li>
+<li><b>Putty and primer before the floor</b>Sanding and splashes happen before the floor is laid and protected.</li>
+<li><b>A ponding test before any tiling</b>Drain plugged, 25-50 mm of water, the level marked, the ceiling below checked. 24 hours minimum, 48 preferred. A fail means repair and a fresh full test.</li>
+</ul>
+<ul class="chg">
+<li><b>Sizes re-checked before carpentry is cut</b>Modular kitchens and wardrobes take about one to four weeks at the factory, so they're measured again after tiling and wall finishes.</li>
+<li><b>Paint in two coats around the fittings</b>First coat after carpentry; switches, AC units and sanitary fixtures go in; the final coat and touch-ups go last so fixing them doesn't mark it.</li>
+<li><b>Chase walls only once layouts are fixed</b>Electrical and plumbing points are fixed in the GFC set before civil work cuts into walls.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="roles"><div class="wrap">
+<h2>Who would use it, and what they can't do yet</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Role</th><th>On a real job</th><th>In the app now</th><th>Missing</th></tr></thead>
+<tbody>
+<tr><td><b>Principal</b></td><td>Wins the job, sets fees, signs off designs, watches delays and money.</td><td>Projects, stage timeline, task board.</td><td>Money. A view of what is late across all projects.</td></tr>
+<tr><td><b>Project lead</b></td><td>Runs the job day to day, books vendors, chases sign-offs, answers the client.</td><td>Team, stages, task board with &quot;can start&quot; alerts, vendors on tasks.</td><td>Approvals to chase. Work orders.</td></tr>
+<tr><td><b>Designer</b></td><td>Brief, concept, drawings, material selections, BOQ.</td><td>Rooms and measurements from the survey; the design steps on the board.</td><td>Drawings register. BOQ. Material list.</td></tr>
+<tr><td><b>Site supervisor</b></td><td>On site daily: progress photos, quality checks, ponding test, snag list, vendors.</td><td>Site visits with measurements and problems, by paste, Excel or form.</td><td>Phone access: the site opens only through an SSH tunnel. Photos. A daily report.</td></tr>
+<tr><td><b>Accounts</b></td><td>Client stage payments; vendor running bills, often with 5% kept back until defects are fixed.</td><td>Nothing yet.</td><td>Payments, both ways.</td></tr>
+<tr><td><b>Client</b></td><td>Gives the brief, signs off three times, pays by stage, wants to see progress.</td><td>Nothing: the site is for the studio only.</td><td>A way to see progress and sign off.</td></tr>
+<tr><td><b>Vendors</b></td><td>Get a work order and the current drawings, do the work, send bills.</td><td>Directory, trades, the tasks they are on.</td><td>Work orders. Which drawing revision they were given.</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="changed" style="background:var(--soft)"><div class="wrap">
+<h2>What changed in the app</h2>
+<ul class="chg">
+<li><b>A new template, residential_interior_full</b>31 steps and 36 prerequisites, from brief to handover, in the order above. Optional work such as AC or curtains can be cancelled; the steps after it also wait on the step before it, so cancelling one never lets the next start early.</li>
+<li><b>The first template is retired, not deleted</b>A new "retired on" date on template sets. SPH-1's tasks keep their link to it. The tasks page offers only templates in use, refuses a retired one, and warns when a project already has tasks.</li>
+<li><b>Approvals come straight after Drawings</b>Sign-offs attach to drawing revisions and to the three sign-off steps, so the Approvals screen is built before the BOQ.</li>
+<li><b>Tests and notes</b>Three new tests check the order, including that cancelling AC can't let the false ceiling start early. The research is also in the code as docs/RESEARCH.md.</li>
+</ul>
+</div></section>
+
+<section class="band" id="gaps"><div class="wrap">
+<h2>What the app still lacks, in the order it would be built</h2>
+<div class="gr next"><b>Drawings register</b><span>Revisions, GFC stamp, the old one marked superseded.</span><em>Schema and rules ready</em></div>
+<div class="gr next"><b>Approvals</b><span>Tied to the three sign-off steps and to drawing revisions. Possible rule: a sign-off step can&#x27;t be done before its approval is approved.</span><em>Schema ready</em></div>
+<div class="gr "><b>BOQ, quotes, work orders</b><span>BOQ lines exist; quotes and work orders need two new tables.</span><em>Small schema change</em></div>
+<div class="gr "><b>Daily site report with photos</b><span>Visits already have a &quot;progress&quot; purpose; photos wait for file storage.</span><em>Waits on Phase 4</em></div>
+<div class="gr ask"><b>Phone access for site staff</b><span>Site supervisors work from phones; the site is SSH-only now.</span><em>Your decision</em></div>
+<div class="gr ask"><b>Money</b><span>Client stage payments, vendor bills and retention.</span><em>Your decision</em></div>
+<div class="gr ask"><b>Change orders</b><span>What changed, who asked, cost, time, the client&#x27;s OK.</span><em>Your decision</em></div>
+<div class="gr ask"><b>Client view</b><span>Progress and sign-offs without staff access.</span><em>Your decision</em></div>
+</div></section>
+
+<section class="band" id="sources" style="padding-top:0"><div class="wrap">
+<h2>Sources</h2>
+<p class="note">Researched 15 December 2026. Most sources are studio and vendor guides, job listings and student notes, not standards: the order is common practice and a site can differ.</p>
+<ol class="src">
+<li><a href="https://www.designingbuildings.co.uk/wiki/RIBA_Plan_of_Work_2020">RIBA Plan of Work 2020</a></li>
+<li><a href="https://www.architectureideas.info/?p=425">Council of Architecture schedule of payment</a></li>
+<li><a href="https://houseconstructionindia.blogspot.com/2009/02/architect-stages-of-payment.html?m=0">Architect stages of payment (India)</a></li>
+<li><a href="https://www.designcafe.com/blog/home-interiors/interior-design-guide-with-designcafe/">DesignCafe: interior design step by step</a></li>
+<li><a href="https://www.studiomatrx.org/for-designers/project-timeline">Studio Matrx: interior project timeline</a></li>
+<li><a href="https://www.studiomatrx.org/students/build-your-own-house-india/flooring-finishes-painting-india">Studio Matrx: flooring, finishes and painting order</a></li>
+<li><a href="https://www.studiomatrx.org/guides/bathroom-waterproofing-inspection-india">Studio Matrx: bathroom waterproofing inspection</a></li>
+<li><a href="https://www.ardex.co.nz/pdf/tech%20bulletins/TB266.001_Flood_Testing_of_Ardex_Waterproofing_Membranes.pdf">Ardex: flood testing membranes</a></li>
+<li><a href="https://www.studiomatrx.org/students/build-your-own-house-india/concept-to-working-drawings-india">Studio Matrx: concept to working drawings</a></li>
+<li><a href="https://www.bluentcad.com/blog/what-are-gfc-drawings">Bluent: what are GFC drawings</a></li>
+<li><a href="https://www.beautifulhomes.asianpaints.com/blogs/how-modular-kitchen-installation-works">Asian Paints: how modular kitchen installation works</a></li>
+<li><a href="https://app.qureos.com/jobs/interior-site-supervisor-1760020676103">Interior site supervisor listing (daily photo reports)</a></li>
+<li><a href="https://www.freelancer.com.au/projects/interior-design/interior-site-supervisor-sonipat-haryana">Site supervision brief (snag sign-off)</a></li>
+<li><a href="https://www.nobroker.in/interiors/design-guides/interior-designer-costs-in-india/">NoBroker: interior designer costs in India</a></li>
+<li><a href="https://sbi.co.in/webfiles/uploads/files_2425/191220241521-Tender-Interior%20works-Pasmamula.pdf">SBI interior works tender (running bills, retention)</a></li>
+<li><a href="https://pro.houzz.com/pro-learn/blog/how-to-manage-scope-creep">Houzz Pro: managing scope creep</a></li>
+<li><a href="https://blog.designfiles.co/interior-design-approvals/">Design Files: the approval process</a></li>
+<li><a href="https://interioros-app-landingpage.pages.dev/">InteriorOS (Indian studio software)</a></li>
+<li><a href="https://rdash.io/?p=32029">RDash (interior ERP)</a></li>
+<li><a href="https://www.getapp.co.uk/software/2389233/decorflow">Decorflow (Indian interior software)</a></li>
+</ol>
+</div></section>
+</body>
+</html>

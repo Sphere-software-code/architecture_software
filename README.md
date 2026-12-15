@@ -10,7 +10,7 @@ No UI yet. Status: Phase 1 (schema + docs), Phase 2 (order-of-work rules) and Ph
 | Folder | What |
 |---|---|
 | `migrations/` | plain SQL, applied in filename order; never edit one that has run, add a new file |
-| `seeds/` | reference lists only (stages, trades, the `residential_interior` task templates); idempotent; no project data |
+| `seeds/` | reference lists only (stages, trades, task templates: `residential_interior_full` in use, `residential_interior` retired); idempotent; no project data |
 | `scripts/` | Node + TypeScript (run directly by Node 24, no build step) |
 | `tests/` | `node:test` tests; every test runs in a transaction that is rolled back |
 | `docs/` | [SCHEMA.md](docs/SCHEMA.md) (every table and field), [ER.md](docs/ER.md) (Mermaid diagram) |
@@ -61,9 +61,11 @@ Then open http://localhost:8181. Screens are added one section at a time:
 2. People (the studio's staff) and each project's Team (done)
 3. Stages plan: status, planned and actual dates, timeline, reminders (done)
 4. Site visits, rooms, measurements and problems: paste shorthand, upload the Excel template or add one at a time, each checked and previewed before saving (done)
-5. Tasks: board and list, the 18-step template, prerequisites, people, alerts and history; the database refuses moves out of order (done)
+5. Tasks: board and list, the 31-step template (brief to handover), prerequisites, people, alerts and history; the database refuses moves out of order (done)
 6. Vendors: directory with trades (design, supply, install, maintain), and vendors on each project's tasks; the database refuses a vendor without the task's trade (done)
-7. Drawings, then BOQ, approvals, messages, files, imports (next, in the order on the project page)
+7. Drawings, then approvals, BOQ, messages, files, imports (next, in the order on the project page)
+
+How a studio runs a project, how each role would use these screens, and what the app still lacks: docs/RESEARCH.md.
 
 `npm run web -- --test` runs it on the test database.
 

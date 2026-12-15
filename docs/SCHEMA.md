@@ -223,7 +223,9 @@ Vendor quotes against BOQ lines are not modelled yet (a `quote` table fits here 
 ## Tasks
 
 ### task_template_set
-A named set of reusable templates, e.g. `residential_interior` (seeds/003).
+A named set of reusable templates: `residential_interior_full` (seeds/004, in use) and `residential_interior`
+(seeds/003, retired). `retired_on` (migration 003) marks a set no longer offered for new projects; tasks already
+copied from it keep their link, and the database still copies it if asked directly.
 
 ### task_template
 One reusable step: `step_no` (unique in the set), `name`, `description`, `stage_id`, `trade_id`
@@ -337,7 +339,7 @@ when a task reaches those statuses.
 **View `task_board`**: one row per task with its trade, stage, owner, `waiting_on` (unfinished prerequisites),
 `ready_to_start`, and the people and vendors on it.
 
-### Template set `residential_interior` (seeds/003)
+### Template set `residential_interior` (seeds/003, retired 2026-12-15)
 
 | Step | Task | Needs |
 |---|---|---|
@@ -362,3 +364,45 @@ when a task reaches those statuses.
 
 Services go in before ceilings and walls close, then boarding, then finishes. AC depends on electrical
 because Daikin's standard install excludes electrical work and the customer must provide the power point / MCB.
+
+### Template set `residential_interior_full` (seeds/004, in use)
+
+| Step | Task | Needs |
+|---|---|---|
+| 1 | Brief & requirements |  |
+| 2 | Site survey & measurement | 1 |
+| 3 | Concept: layout options & mood board | 2 |
+| 4 | Client sign-off: layout & concept | 3 |
+| 5 | 3D views & material selection | 4 |
+| 6 | Client sign-off: design & materials | 5 |
+| 7 | Working drawings issued (GFC) | 6 |
+| 8 | BOQ & vendor quotes | 7 |
+| 9 | Client sign-off: BOQ & budget | 8 |
+| 10 | Vendor work orders | 9 |
+| 11 | Demolition | 10 |
+| 12 | Civil changes (walls, chasing, levelling) | 11 |
+| 13 | Plumbing first fix (concealed) | 12 |
+| 14 | Electrical first fix (conduits, wiring, points, DB) | 12 |
+| 15 | AC first fix (copper piping, drain) | 14 |
+| 16 | Waterproofing wet areas | 13 |
+| 17 | Waterproofing ponding test (24-48 h) | 16 |
+| 18 | False ceiling | 14, 15 |
+| 19 | Wall putty & primer | 18 |
+| 20 | Flooring & wall tiling | 17, 19 |
+| 21 | Check sizes for carpentry & modular | 20 |
+| 22 | Carpentry / modular furniture install | 20, 21 |
+| 23 | Painting first coat | 22 |
+| 24 | Electrical final fix (switches, lights) | 23 |
+| 25 | AC units install & commissioning | 23 |
+| 26 | Sanitary fixtures | 23 |
+| 27 | Painting final coat & touch-ups | 24, 25, 26 |
+| 28 | Curtains & blinds | 27 |
+| 29 | Deep clean | 27, 28 |
+| 30 | Snag list & fixes | 29 |
+| 31 | Handover | 30 |
+
+From the 2026-12-15 research (docs/RESEARCH.md): design first, with the client's sign-offs as steps, and site work
+only after vendors have work orders. Top-down and dirty before clean: false ceiling, then putty & primer, then the
+floor. A ponding test after waterproofing, before tiling. Sizes re-checked after tiling, before carpentry is cut.
+Paint in two coats: first coat before the fittings, final coat after. Optional work (AC, curtains) can be cancelled:
+the steps after it also wait on the step before it, so cancelling one never lets the next start early.

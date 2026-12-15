@@ -142,9 +142,11 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
     const view = c.req.query('view') === 'list' ? 'list' : 'board';
     const url = `${base(p)}/tasks${view === 'list' ? '?view=list' : ''}`;
     const sets = (await pool.query(`
-      SELECT s.code, s.name, s.description, count(t.id) AS steps,
-             EXISTS (SELECT 1 FROM task x JOIN task_template tt ON tt.id = x.task_template_id WHERE x.project_id = $1 AND tt.template_set = s.code) AS used
-        FROM task_template_set s LEFT JOIN task_template t ON t.template_set = s.code GROUP BY s.code ORDER BY s.name`, [p.id])).rows as Row[];
+      SELECT * FROM (
+        SELECT s.code, s.name, s.description, s.retired_on, count(t.id) AS steps,
+               EXISTS (SELECT 1 FROM task x JOIN task_template tt ON tt.id = x.task_template_id WHERE x.project_id = $1 AND tt.template_set = s.code) AS used
+          FROM task_template_set s LEFT JOIN task_template t ON t.template_set = s.code GROUP BY s.code) x
+       WHERE retired_on IS NULL OR used ORDER BY retired_on IS NOT NULL, name`, [p.id])).rows as Row[];
     const alerts = (await pool.query(`
       SELECT n.title, n.body, n.created_at, pe.full_name FROM notification n JOIN person pe ON pe.id = n.person_id
        WHERE n.project_id = $1 ORDER BY n.created_at DESC, n.id DESC LIMIT 8`, [p.id])).rows as Row[];
@@ -188,10 +190,11 @@ ${rules}
 ${alerts.length ? html`<h2>Latest alerts</h2><table><tr><th>When</th><th>To</th><th>Alert</th></tr>
 ${alerts.map((a) => html`<tr><td class="small">${fmtTime(a.created_at)}</td><td>${a.full_name}</td><td>${a.title}<div class="small muted">${a.body}</div></td></tr>`)}</table>` : ''}
 <h2>Start from a template</h2>
-${sets.map((s) => html`<div class="card"><b>${s.name}</b> <span class="muted small">(${s.steps} steps)</span>${s.description ? html`<div class="small muted">${s.description}</div>` : ''}
+${sets.map((s) => html`<div class="card"><b>${s.name}</b> <span class="muted small">(${s.steps} steps${s.retired_on ? html`, replaced on ${fmtDate(s.retired_on)}` : ''})</span>${s.description ? html`<div class="small muted">${s.description}</div>` : ''}
 ${s.used ? html`<p class="small" style="margin:8px 0 0">Already added to this project.</p>`
   : html`<form method="post" action="${base(p)}/tasks/from-template" style="margin-top:8px"><input type="hidden" name="set" value="${s.code}">
-<button>Add these ${s.steps} steps with their order</button> <span class="small muted">numbers continue after any tasks already here</span></form>`}</div>`)}
+<button>Add these ${s.steps} steps with their order</button> <span class="small muted">numbers continue after any tasks already here</span>
+${tasks.length ? html`<div class="small" style="margin-top:6px;color:#9a5b00">This project already has ${tasks.length} tasks: adding these may give it a second copy of steps it has.</div>` : ''}</form>`}</div>`)}
 <h2>Add a task</h2>
 <form method="post" action="${base(p)}/tasks" class="grid card">${await taskFields(p.id, {}, false)}
 ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
@@ -203,6 +206,8 @@ ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on
 
   app.post('/:code/tasks/from-template', withProject(async (c, p) => {
     const f = (await c.req.parseBody()) as Form;
+    const retired = (await pool.query('SELECT retired_on FROM task_template_set WHERE code = $1', [f.set])).rows[0]?.retired_on;
+    if (retired) return c.redirect(say(`${base(p)}/tasks`, 'err', `That template was replaced on ${fmtDate(retired)}. Pick one from the list.`));
     try {
       const made = (await pool.query('SELECT create_tasks_from_templates($1, $2) AS n', [p.id, f.set])).rows[0].n;
       return c.redirect(say(`${base(p)}/tasks`, 'ok', `${made} tasks added with their prerequisites.`));
