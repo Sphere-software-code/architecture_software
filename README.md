@@ -94,6 +94,22 @@ With nobody in the database yet, the sign-in page asks for the owner's name firs
 
 **Stress test** (`scripts/stress/`, test database only; each file refuses any other): `seed.sql` makes 60 throwaway projects with 4,800 tasks and hostile names, `run.mjs` loads 4,000 pages 30 at a time as every role, presses the same buttons many times at once, tries every change each role may not make, sends bad input and checks no HTML gets through; `clean.sql` empties it all again. Steps are at the top of `run.mjs`. Result on 12-15: no page broke, median page 190 ms under load, every refusal held, no data doubled.
 
+## Always-on site
+
+Since 12-15 the site also runs all the time as the service `architecture_software` (its own user, not root) on
+127.0.0.1:8210, published at https://architecture-software.sphere-software.com through the server's Cloudflare
+tunnel. It is a testing site: no login in front, and every page asks search engines not to index it.
+
+```sh
+scripts/deploy.sh --install   # first time (as root): service user, /etc/architecture_software.env, the service
+scripts/deploy.sh             # after each commit: copies HEAD to /opt/architecture_software, runs new migrations, restarts
+systemctl status architecture_software
+journalctl -u architecture_software -f
+```
+
+Only committed code goes live. Uploaded files will live in /var/lib/architecture_software (kept across deploys).
+The SSH-tunnel way (`npm run web` on 8181) still works for trying uncommitted changes.
+
 ## Getting data in
 
 First add the project (once):

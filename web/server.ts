@@ -41,6 +41,15 @@ pool.query = (async (...args: unknown[]) => {
 }) as unknown as typeof pool.query;
 
 const app = new Hono();
+// A testing site on a public address: ask search engines to stay out (12-15), and keep pages out of other sites' frames.
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Robots-Tag', 'noindex, nofollow');
+  c.header('X-Frame-Options', 'DENY');
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'same-origin');
+});
+app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /\n'));
 app.get('/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));
 if (!APP_CSS) console.warn('web/public/app.css is missing: run `npm run css` (npm run web does it for you).');
 // The two typefaces the studio site uses, served from their npm packages.
