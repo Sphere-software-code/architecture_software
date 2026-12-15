@@ -1,0 +1,17 @@
+{
+  "spaces": [
+    { "name": "Living", "space_type": "living", "floor_label": "", "length": "14'6", "width": "12'", "height": "", "notes": "" }
+  ],
+  "measurements": [
+    { "space": "Living", "element_type": "window", "element_label": "W1", "dimension": "width", "value": "4'", "notes": "" },
+    { "space": "Living", "element_type": "window", "element_label": "W1", "dimension": "height", "value": "5'", "notes": "" },
+    { "space": "Living", "element_type": "window", "element_label": "W1", "dimension": "sill_height", "value": "2'6", "notes": "" }
+  ],
+  "observations": [
+    { "space": "Living", "category": "crack", "severity": "medium", "description": "Crack near balcony door", "location_detail": "near balcony door", "action_needed": "" }
+  ],
+  "assumptions": [
+    "Severity of the crack was not stated; judged medium.",
+    "Window W1 and the crack are taken to be in the Living room."
+  ]
+}
