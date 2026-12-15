@@ -88,16 +88,20 @@ export function todayRoutes(app: Hono, pool: pg.Pool): void {
       const shown = c.req.query('give') === 'all' ? r.rows : r.rows.slice(0, 8);
       const teams = new Map<string, Record<string, any>[]>();
       if (shown.length) {
-        const t = await pool.query(`SELECT m.project_id, pe.id, pe.full_name FROM project_member m JOIN person pe ON pe.id = m.person_id
+        const t = await pool.query(`SELECT m.project_id, m.project_role, pe.id, pe.full_name FROM project_member m JOIN person pe ON pe.id = m.person_id
             WHERE m.left_on IS NULL AND pe.is_active AND m.project_id = ANY($1) ORDER BY pe.full_name`, [[...new Set(shown.map((x) => x.project_id))]]);
         for (const m of t.rows) teams.set(String(m.project_id), [...(teams.get(String(m.project_id)) ?? []), m]);
       }
-      giveOut = html`<section>${label('Not given to anyone yet', r.rowCount)}${rows(shown.map((t) => html`<div class="px-4 py-3">
-<div class="flex flex-wrap items-baseline gap-x-2"><a href="${base(t.code)}/tasks/${t.task_no}" class="font-medium text-fg no-underline hover:underline">#${t.task_no} ${t.name}</a>
-<span class="text-[13px] text-muted">${t.project}${t.ready_to_start ? ' · can start now' : ''}</span></div>
-<div class="mt-2 flex flex-wrap items-center gap-1.5"><span class="text-[13px] text-muted">Give to</span>${(teams.get(String(t.project_id)) ?? []).map((m) => html`<form method="post" action="${base(t.code)}/tasks/${t.task_no}/owner" class="m-0" data-keep>
-<input type="hidden" name="person_id" value="${m.id}"><input type="hidden" name="back" value="/today"><button class="give">${m.full_name}</button></form>`)}
-${(teams.get(String(t.project_id)) ?? []).length ? '' : html`<a href="${base(t.code)}/team" class="text-[13px]">add people to the team first</a>`}</div></div>`),
+      giveOut = html`<section>${label('Not given to anyone yet', r.rowCount)}${rows(shown.map((t) => {
+        const team = teams.get(String(t.project_id)) ?? [];
+        return html`<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+<div class="min-w-0"><a href="${base(t.code)}/tasks/${t.task_no}" class="font-medium text-fg no-underline hover:underline">#${t.task_no} ${t.name}</a>
+<div class="text-[13px] text-muted">${t.project}${t.ready_to_start ? ' · can start now' : ''}</div></div>
+${team.length ? html`<form method="post" action="${base(t.code)}/tasks/${t.task_no}/owner" class="m-0 flex items-center gap-2" data-keep>
+<input type="hidden" name="back" value="/today"><select name="person_id" required aria-label="Give #${t.task_no} to" style="min-width:14rem">
+<option value="">Give to…</option>${team.map((m) => html`<option value="${m.id}">${m.full_name} · ${String(m.project_role).replaceAll('_', ' ')}</option>`)}</select><button class="btn light">Give</button></form>`
+  : html`<a href="${base(t.code)}/team" class="text-[13px]">add people to the team first</a>`}</div>`;
+      }),
         'Every open task has someone on it.')}
 ${(r.rowCount ?? 0) > shown.length ? html`<p class="mt-2 text-[13px]"><a href="/today?give=all">Show all ${r.rowCount}</a></p>` : ''}</section>`;
     }
