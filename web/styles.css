@@ -186,6 +186,23 @@
   .ptabs .count.alert { @apply bg-late-soft text-late; }
   .ptabs a.on .count.alert { @apply bg-late text-white; }
 
+  /* Worked examples: what you type, and what it is saved as. */
+  .example { @apply my-3 rounded-[10px] border border-dashed border-line-strong bg-surface p-4; }
+  .example-head { @apply mb-3 flex flex-wrap items-center gap-2 font-semibold; }
+  .example-grid { @apply grid gap-4 md:grid-cols-2; }
+  .example-grid.stacked { @apply md:grid-cols-1; }
+  .example-in { @apply m-0 rounded-md bg-fill px-3 py-2.5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-fg; }
+  .example-out { @apply m-0 flex list-none flex-col gap-1.5 p-0 text-[14px] leading-snug; }
+  .example-out .tag, .example-line .tag { @apply mr-1 align-[1px]; }
+  table.example-sheet { @apply w-full text-[12.5px]; }
+  table.example-sheet th, table.example-sheet td { @apply px-2 py-1 font-mono whitespace-nowrap; }
+  .example-line { @apply my-2 rounded-md bg-fill px-3 py-2 text-[13.5px] leading-relaxed; }
+  .example-line code, .example code { @apply rounded bg-surface px-1 font-mono text-[12.5px]; }
+  /* The ways of adding on a site visit, one sheet each. */
+  .parts { @apply flex flex-col gap-4; }
+  .part { @apply rounded-[10px] border border-line bg-surface p-4; }
+  .part > b:first-child { @apply text-[16px]; }
+
   /* Stage progress as one segment per stage. */
   .segs { @apply flex gap-[3px]; }
   .segs > span { @apply h-[5px] flex-1 rounded-full bg-line-strong/70; }

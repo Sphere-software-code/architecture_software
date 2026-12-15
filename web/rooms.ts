@@ -5,7 +5,8 @@ import type pg from 'pg';
 import { allowed } from '../scripts/lib/vocab.ts';
 import { formatFtIn, parseLength } from '../scripts/lib/length.ts';
 import { type Form, type Row, findProject, str } from './data.ts';
-import { vocabOf } from './intake-web.ts';
+import { excelExample, formExample, pasteExample, vocabOf } from './intake-web.ts';
+import { canEdit } from './access.ts';
 import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
@@ -66,6 +67,18 @@ ${(PROBLEM_MOVES[o.status] ?? []).filter(([to]) => statuses.includes(to)).map(([
              (SELECT count(*) FROM observation o WHERE o.space_id = s.id AND o.status IN ('open','in_progress')) AS open_problems
         FROM space s WHERE s.project_id = $1 ORDER BY s.floor_label NULLS FIRST, s.name`, [p.id])).rows as Row[];
     const total = rows.reduce((a, r) => a + Number(r.area_sqft ?? 0), 0);
+    const vocab = await vocabOf(pool);
+    const lastVisit = (await pool.query('SELECT id, visit_date FROM site_visit WHERE project_id = $1 ORDER BY visit_date DESC, id DESC LIMIT 1', [p.id])).rows[0] as Row | undefined;
+    const go = canEdit('visits')
+      ? lastVisit ? html`<a class="btn" href="${base(p)}/visits/${lastVisit.id}">Add rooms on the visit of ${fmtDate(lastVisit.visit_date)}</a> <a class="btn light" href="${base(p)}/visits#add">New site visit</a>`
+        : html`<a class="btn" href="${base(p)}/visits#add">Add a site visit first</a>`
+      : '';
+    const examples = html`<h2 class="mt-8">How to add rooms and sizes</h2>
+<p class="text-muted">Rooms, sizes and problems are added on a site visit, in any of these ways. Each example shows what you type and what it is saved as.</p>
+<div class="mb-4 flex flex-wrap gap-2">${go}</div>
+${pasteExample(vocab)}${excelExample(vocab)}
+<div class="example"><div class="example-head">One at a time <span class="tag">example, not saved</span></div>
+<div class="flex flex-col gap-3"><div><b>Add a room</b>${formExample('room')}</div><div><b>Add a measurement</b>${formExample('measurement')}</div><div><b>Add a problem</b>${formExample('problem')}</div></div></div>`;
     const body = html`${crumbs(p)}<h1>Rooms</h1>${okBox(c.req.query('ok'))}
 <p class="muted">Rooms are added on a <a href="${base(p)}/visits">site visit</a>, where they are measured. Sizes are kept in mm; area is length × width.</p>
 ${rows.length ? html`<table><tr><th>Room</th><th>Type</th><th>Floor</th><th>Length</th><th>Width</th><th>Height</th><th>Area (sq ft)</th><th>Measurements</th><th>Open problems</th></tr>
@@ -73,7 +86,7 @@ ${rows.map((r) => html`<tr><td><a href="${base(p)}/rooms/${r.id}">${r.name}</a><
 <td>${size(r.length_mm)}</td><td>${size(r.width_mm)}</td><td>${size(r.height_mm)}</td><td>${r.area_sqft ? Number(r.area_sqft) : ''}</td>
 <td>${r.measurements}</td><td>${r.open_problems}</td></tr>`)}
 <tr><td colspan="6"><b>Total</b> <span class="small muted">(rooms with length and width)</span></td><td><b>${Math.round(total * 100) / 100}</b></td><td colspan="2"></td></tr></table>`
-  : html`<p class="muted">No rooms yet.</p>`}`;
+  : html`<p class="muted">No rooms yet.</p>`}${examples}`;
     return c.html(page(`Rooms ${p.code}`, 'projects', body));
   }));
 

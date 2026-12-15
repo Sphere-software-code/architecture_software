@@ -8,7 +8,7 @@ import { formatFtIn } from '../scripts/lib/length.ts';
 import { today } from '../scripts/lib/cli.ts';
 import { emptyInput, type IntakeInput } from '../scripts/lib/intake.ts';
 import { type Form, type Row, findProject, isoDate, str } from './data.ts';
-import { SHORTHAND_GUIDE, checkExcel, checkPaste, discardBatch, errorsHtml, planHtml, saveBatch, saveOne, vocabOf, type Checked } from './intake-web.ts';
+import { SHORTHAND_GUIDE, excelExample, formExample, pasteExample, checkExcel, checkPaste, discardBatch, errorsHtml, planHtml, saveBatch, saveOne, vocabOf, type Checked } from './intake-web.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
@@ -110,28 +110,28 @@ ${ms.length + obs.length === 0 ? html`<form method="post" action="${url}/delete"
 <div class="part"><b>Paste notes</b><div class="small muted">Write or paste notes in the shorthand. You see a preview before anything is saved.</div>
 <form method="post" action="${url}/paste" style="margin-top:8px;display:grid;gap:8px">
 <textarea name="notes" rows="7" placeholder="Living 14'6 x 12', W1 4' x 5' sill 2'6, crack near balcony door">${keep.notes ?? ''}</textarea>
-${select('source', 'Measured with', sources, keep.source ?? 'tape')}<div><button>Check the notes</button></div></form>${SHORTHAND_GUIDE}</div>
+${select('source', 'Measured with', sources, keep.source ?? 'tape')}<div><button>Check the notes</button></div></form>${pasteExample(vocab)}${SHORTHAND_GUIDE}</div>
 
 <div class="part"><b>Upload the Excel template</b><div class="small muted">Rooms, measurements, problems and vendors sheets. Every row is checked; you see a preview first.</div>
 <form method="post" action="${url}/excel" enctype="multipart/form-data" style="margin-top:8px;display:grid;gap:8px">
 <input type="file" name="file" accept=".xlsx" required>
 ${select('source', 'Measured with (when a row leaves it blank)', sources, 'tape')}<div><button>Check the file</button></div></form>
-<p class="small"><a href="/intake-template.xlsx">Download the empty template</a></p></div>
+<p class="small"><a href="/intake-template.xlsx">Download the empty template</a></p>${excelExample(vocab)}</div>
 
 <div class="part"><b>One at a time</b><div class="small muted">Saved as soon as it passes the checks.</div>
-<details style="margin-top:8px"><summary>Add a room</summary><form method="post" action="${url}/add-room" style="display:grid;gap:8px;margin-top:8px">
+<details style="margin-top:8px"><summary>Add a room</summary>${formExample('room')}<form method="post" action="${url}/add-room" style="display:grid;gap:8px;margin-top:8px">
 ${input('name', 'Name', keep.name, { required: true, placeholder: 'Master bed' })}${select('space_type', 'Type', allowed(vocab, 'space.space_type'), keep.space_type, { blank: '' })}
-${input('floor_label', 'Floor', keep.floor_label)}${input('length', 'Length', keep.length, { placeholder: `14'6 or 4420` })}${input('width', 'Width', keep.width)}${input('height', 'Height', keep.height)}
+${input('floor_label', 'Floor', keep.floor_label, { placeholder: '1st' })}${input('length', 'Length', keep.length, { placeholder: `14'6 or 4420` })}${input('width', 'Width', keep.width, { placeholder: `12' or 3658` })}${input('height', 'Height', keep.height, { placeholder: `9'6 or 2896` })}
 ${select('source', 'Measured with', sources, 'tape')}<div><button>Add room</button></div></form></details>
-<details><summary>Add a measurement</summary><form method="post" action="${url}/add-measurement" style="display:grid;gap:8px;margin-top:8px">
+<details><summary>Add a measurement</summary>${formExample('measurement')}<form method="post" action="${url}/add-measurement" style="display:grid;gap:8px;margin-top:8px">
 ${select('space', 'Room', roomOpts.map((r) => [r, r] as [string, string]), keep.space, { blank: '(not one room)' })}
 ${select('element_type', 'Element', allowed(vocab, 'measurement.element_type'), keep.element_type ?? 'window')}${input('element_label', 'Label', keep.element_label, { placeholder: 'W1' })}
 ${select('dimension', 'Dimension', allowed(vocab, 'measurement.dimension'), keep.dimension ?? 'width')}${input('value', 'Size as measured', keep.value, { required: true, placeholder: `4' or 1219` })}
-${select('source', 'Measured with', sources, keep.source ?? 'tape')}${input('notes', 'Notes', keep.notes_m)}<div><button>Add measurement</button></div></form></details>
-<details><summary>Add a problem</summary><form method="post" action="${url}/add-problem" style="display:grid;gap:8px;margin-top:8px">
+${select('source', 'Measured with', sources, keep.source ?? 'tape')}${input('notes', 'Notes', keep.notes_m, { placeholder: 'optional: taken at the sill, left side' })}<div><button>Add measurement</button></div></form></details>
+<details><summary>Add a problem</summary>${formExample('problem')}<form method="post" action="${url}/add-problem" style="display:grid;gap:8px;margin-top:8px">
 ${select('space', 'Room', roomOpts.map((r) => [r, r] as [string, string]), keep.space, { blank: '(whole site)' })}
 ${select('category', 'Category', allowed(vocab, 'observation.category'), keep.category ?? 'crack')}${select('severity', 'Severity', allowed(vocab, 'observation.severity'), keep.severity ?? 'medium')}
-${input('description', 'What', keep.description, { required: true })}${input('location_detail', 'Where exactly', keep.location_detail)}${input('action_needed', 'Action needed', keep.action_needed)}
+${input('description', 'What', keep.description, { required: true, placeholder: 'Leak under the sink' })}${input('location_detail', 'Where exactly', keep.location_detail, { placeholder: 'below the tap' })}${input('action_needed', 'Action needed', keep.action_needed, { placeholder: 'plumber to replace trap' })}
 <div><button>Add problem</button></div></form></details></div>
 </div>
 

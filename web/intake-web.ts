@@ -3,13 +3,13 @@
 import { createHash } from 'node:crypto';
 import { html } from 'hono/html';
 import type pg from 'pg';
-import { formatFtIn } from '../scripts/lib/length.ts';
+import { formatFtIn, parseLength } from '../scripts/lib/length.ts';
 import { loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
 import { parseShorthand } from '../scripts/lib/shorthand.ts';
 import { readWorkbook } from '../scripts/import-excel.ts';
 import {
   commitPlan, contextFor, createBatch, markParsed, markRejected, validate,
-  type CommitCounts, type IntakeInput, type Plan, type RowError,
+  type CommitCounts, type IntakeInput, type MeasurementPlan, type Plan, type RowError,
 } from '../scripts/lib/intake.ts';
 import { tx } from './data.ts';
 import { UserError } from '../scripts/lib/cli.ts';
@@ -126,3 +126,78 @@ export const SHORTHAND_GUIDE = html`<details class="small"><summary>How to write
 <p>Sizes: <code>14'6</code>, <code>14' 6"</code>, <code>14ft 6in</code>, <code>4420</code> (mm), <code>4.42m</code>, <code>442cm</code>. For a window, door or opening A x B is width x height;
 for a wall, length x height; for a beam or column, width x depth. Items can follow a room on one line, separated by commas.
 Problem words: crack, damp/seepage, leak, structural, electrical, plumbing, damage/broken, uneven, pest/termite, existing, note.</p></details>`;
+
+// ---------------------------------------------------------------- worked examples
+// What to type for each way of adding rooms, sizes and problems, and what it turns into. The "turns into" part is
+// worked out by the real note reader and checker every time the page is drawn, so it can't drift from what saving
+// would do. Nothing here touches the database.
+
+export const EXAMPLE_NOTES = `Living 14'6 x 12' x 9'6
+W1 window 4' x 5' sill 2'6
+D1 3' x 7'
+crack high: near balcony door -> fill and repaint
+Master bed 12' x 11'
+W2 6' x 4'6 sill 3'
+damp: below W2`;
+
+const exampleCtx = (vocab: Vocab) => ({ vocab, existingSpaces: new Map<string, string>(), existingVendors: new Map<string, number>(), defaultSource: 'tape' });
+const mmFt = (mm: number) => html`<b class="font-medium">${mm} mm</b> <span class="text-muted">(${formatFtIn(mm).replace(/ 0"$/, '')})</span>`;
+const sqft = (l: number, w: number) => Math.round((l * w) / 92903.04 * 10) / 10;
+
+/** "It becomes": one plain line per room, item and problem. */
+function becomes(plan: Plan, errors: RowError[]): Html {
+  const items = new Map<string, MeasurementPlan[]>();
+  for (const m of plan.measurements) { const k = `${m.space ?? ''}|${m.element_type}|${m.element_label ?? ''}`; items.set(k, [...(items.get(k) ?? []), m]); }
+  return html`<ul class="example-out">
+${plan.spaces.map((r) => html`<li><span class="tag">Room</span> <b>${r.name}</b>${r.floor_label ? html` <span class="text-muted">· ${r.floor_label}</span>` : ''}:
+${[r.length, r.width, r.height].filter(Boolean).map((d, i) => html`${i ? ' × ' : ''}${mmFt(d!.mm)}`)}${r.length && r.width ? html` <span class="text-muted">= ${sqft(r.length.mm, r.width.mm)} sq ft</span>` : ''}</li>`)}
+${[...items.values()].map((ms) => html`<li><span class="tag">Size</span> ${ms[0].space ? html`${ms[0].space}, ` : ''}<b>${[words(ms[0].element_type), ms[0].element_label].filter(Boolean).join(' ')}</b>:
+${ms.map((m, i) => html`${i ? ', ' : ''}${words(m.dimension)} ${mmFt(m.value_mm)}`)}</li>`)}
+${plan.observations.map((o) => html`<li><span class="tag">Problem</span> ${o.space ? html`${o.space}, ` : ''}<b>${words(o.category)}</b> (${o.severity}): ${o.description}${o.location_detail ? `, ${o.location_detail}` : ''}${o.action_needed ? html` <span class="text-muted">→ ${o.action_needed}</span>` : ''}</li>`)}
+${errors.map((e) => html`<li class="text-late">line ${e.row}: ${e.message}</li>`)}</ul>`;
+}
+
+const exampleBox = (title: string, typed: Html, out: Html, stacked = false) => html`<div class="example"><div class="example-head">${title} <span class="tag">example, not saved</span></div>
+<div class="example-grid ${stacked ? 'stacked' : ''}"><div class="min-w-0"><div class="label-mono mb-1.5">You type</div>${typed}</div><div class="min-w-0"><div class="label-mono mb-1.5">It becomes</div>${out}</div></div></div>`;
+
+/** Pasted notes: the example text and what the reader makes of it. */
+export function pasteExample(vocab: Vocab): Html {
+  const parsed = parseShorthand(EXAMPLE_NOTES, vocab, new Map());
+  const { plan, errors } = validate(parsed.input, exampleCtx(vocab));
+  return exampleBox('Paste notes', html`<pre class="example-in">${EXAMPLE_NOTES}</pre>`, becomes(plan, [...parsed.errors, ...errors]));
+}
+
+/** The Excel template: a few filled-in rows per sheet and what the checker makes of them. */
+export function excelExample(vocab: Vocab): Html {
+  const input: IntakeInput = {
+    spaces: [{ row: 2, name: 'Living', space_type: 'living', floor_label: 'Ground', length: `14'6`, width: `12'`, height: `9'6` },
+      { row: 3, name: 'Kitchen', space_type: 'kitchen', floor_label: 'Ground', length: '3050', width: '2.44m' }],
+    measurements: [{ row: 2, space: 'Living', element_type: 'window', element_label: 'W1', dimension: 'width', value: `4'`, source: 'tape' },
+      { row: 3, space: 'Living', element_type: 'window', element_label: 'W1', dimension: 'sill_height', value: `2'6`, source: 'laser' }],
+    observations: [{ row: 2, space: 'Kitchen', category: 'leak', severity: 'high', description: 'Leak under the sink', location_detail: 'below the tap', action_needed: 'plumber to replace trap' }],
+    vendors: [],
+  };
+  const { plan, errors } = validate(input, exampleCtx(vocab));
+  const sheet = (name: string, head: string[], rows: (string | null | undefined)[][]) => html`<div class="mb-2"><div class="text-[12px] text-muted">sheet <b class="font-mono">${name}</b></div>
+<div class="overflow-x-auto"><table class="example-sheet"><tr>${head.map((h) => html`<th>${h}</th>`)}</tr>${rows.map((r) => html`<tr>${r.map((x) => html`<td>${x ?? ''}</td>`)}</tr>`)}</table></div></div>`;
+  return exampleBox('Excel template', html`
+${sheet('spaces', ['name', 'space_type', 'floor', 'length', 'width', 'height'], input.spaces.map((r) => [r.name, r.space_type, r.floor_label, r.length, r.width, r.height]))}
+${sheet('measurements', ['space', 'element_type', 'element_label', 'dimension', 'value', 'source'], input.measurements.map((m) => [m.space, m.element_type, m.element_label, m.dimension, m.value, m.source]))}
+${sheet('observations', ['space', 'category', 'severity', 'description', 'location_detail', 'action_needed'], input.observations.map((o) => [o.space, o.category, o.severity, o.description, o.location_detail, o.action_needed]))}`,
+  becomes(plan, errors), true);
+}
+
+/** One line under each "one at a time" form: the example values, field by field, and what gets saved. */
+export function formExample(kind: 'room' | 'measurement' | 'problem'): Html {
+  const mm = (t: string) => { const r = parseLength(t); return 'mm' in r ? r.mm : 0; };
+  const field = (label: string, value: string) => html`<span class="whitespace-nowrap">${label} <code>${value}</code></span>`;
+  if (kind === 'room') {
+    const [l, w, h] = [`14'6`, `12'`, `9'6`].map(mm);
+    return html`<div class="example-line"><span class="tag">example</span> ${field('Name', 'Master bed')} · ${field('Type', 'bedroom')} · ${field('Floor', '1st')} · ${field('Length', `14'6`)} · ${field('Width', `12'`)} · ${field('Height', `9'6`)}
+<div class="mt-1">saved as ${mmFt(l)} × ${mmFt(w)} × ${mmFt(h)} <span class="text-muted">= ${sqft(l, w)} sq ft</span>. Plain numbers are mm: <code>4420</code>; metres and cm work too: <code>4.42m</code>, <code>442cm</code>.</div></div>`;
+  }
+  if (kind === 'measurement') return html`<div class="example-line"><span class="tag">example</span> ${field('Room', 'Living')} · ${field('Element', 'window')} · ${field('Label', 'W1')} · ${field('Dimension', 'sill height')} · ${field('Size', `2'6`)}
+<div class="mt-1">saved as: Living, window W1, sill height ${mmFt(mm(`2'6`))}. One size per entry: for a window's width and height, add it twice, or paste <code>W1 4' x 5' sill 2'6</code> in the notes.</div></div>`;
+  return html`<div class="example-line"><span class="tag">example</span> ${field('Room', 'Kitchen')} · ${field('Category', 'leak')} · ${field('Severity', 'high')} · ${field('What', 'Leak under the sink')} · ${field('Where exactly', 'below the tap')} · ${field('Action needed', 'plumber to replace trap')}
+<div class="mt-1">saved as an open problem in the Kitchen, and it shows on the Problems tab until someone marks it resolved.</div></div>`;
+}
