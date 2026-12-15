@@ -114,6 +114,13 @@
     @apply min-h-10 w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-[15px] font-normal text-fg
       transition-colors hover:border-fg focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
   }
+  /* Dropdowns draw the site's own chevron (the same grey icon as the › on cards), not the browser's black arrow. */
+  select:not([multiple]):not([size]) {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%235B6474' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-size: 18px 18px;
+  }
   input[type=checkbox], input[type=radio] { @apply min-h-0 w-auto accent-[var(--accent)] focus:ring-0; }
   input[type=file] { @apply py-1.5; }
   textarea { @apply min-h-20 resize-y; }
@@ -122,6 +129,11 @@
       whitespace-nowrap text-on-accent no-underline transition-opacity hover:opacity-90;
   }
   summary { @apply cursor-pointer; }
+  /* Every other fold-out gets the same thin grey chevron as details.box (not the browser's black triangle):
+     points right when shut, down when open. Menus drawn as buttons (summary.btn) keep their own look. */
+  details:not(.box) > summary:not(.btn) { @apply inline-flex list-none items-center gap-2 [&::-webkit-details-marker]:hidden; }
+  details:not(.box) > summary:not(.btn)::before { content: ""; @apply size-1.5 shrink-0 -rotate-45 border-r-[1.5px] border-b-[1.5px] border-muted transition-transform; }
+  details:not(.box)[open] > summary:not(.btn)::before { @apply rotate-45; }
   dl { @apply m-0 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5; }
   dt { @apply text-muted; }
   dd { @apply m-0; }
