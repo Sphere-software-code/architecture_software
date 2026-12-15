@@ -58,8 +58,41 @@ export function previewQueue(pool: pg.Pool, store: LocalStore) {
   return add;
 }
 
-export function addFileRoutes(app: Hono, pool: pg.Pool, store: LocalStore): void {
-  const queuePreview = previewQueue(pool, store);
+export type Saved = { id: number; name: string; existed: boolean };
+export type FileService = { store: LocalStore; queue: (id: number) => void; save: (p: Row, file: File) => Promise<Saved> };
+
+/** One per server: saves an upload (once per project: the same bytes find the existing file) and queues its preview. */
+export function fileService(pool: pg.Pool, store: LocalStore): FileService {
+  const queue = previewQueue(pool, store);
+  async function save(p: Row, file: File): Promise<Saved> {
+    const name = file.name.replace(/[\u0000-\u001f\\/]/g, '_').slice(-255) || 'file';
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sha = sha256(bytes);
+    const found = (await pool.query('SELECT id, original_filename FROM file WHERE project_id = $1 AND sha256 = $2', [p.id, sha])).rows[0];
+    if (found) return { id: Number(found.id), name: found.original_filename, existed: true };
+    const key = originalKey(p.id, sha, extOf(name));
+    await store.put(key, bytes);
+    const kind = kindOf(name);
+    const what = UNSHOWN[extOf(name)];
+    const r = await pool.query(`INSERT INTO file (project_id, original_filename, storage_key, sha256, mime_type, size_bytes, preview_status, preview_note, uploaded_by_person_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING id`,
+      [p.id, name, key, sha, mimeOf(name), bytes.byteLength, kind === 'other' ? 'not_supported' : 'pending',
+        kind === 'other' ? `${what ? `A ${what}: ` : ''}kept as uploaded; this site can't show it. Download it to open it.` : null, current()?.me.id ?? null]);
+    if (!r.rowCount) {
+      const again = (await pool.query('SELECT id, original_filename FROM file WHERE project_id = $1 AND sha256 = $2', [p.id, sha])).rows[0];
+      return { id: Number(again.id), name: again.original_filename, existed: true };
+    }
+    if (kind !== 'other') queue(Number(r.rows[0].id));
+    return { id: Number(r.rows[0].id), name, existed: false };
+  }
+  return { store, queue, save };
+}
+
+/** The uploads in a form field, without empty ones. */
+export const uploadsIn = (v: unknown): File[] => ([] as unknown[]).concat(v ?? []).filter((x): x is File => x instanceof File && x.size > 0 && !!x.name);
+
+export function addFileRoutes(app: Hono, pool: pg.Pool, files: FileService): void {
+  const { store, queue: queuePreview } = files;
   const base = (p: Row) => `/projects/${encodeURIComponent(p.code)}`;
   const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}?${kind}=${encodeURIComponent(msg)}`;
   const withProject = (h: (c: Context, p: Row) => Promise<Response>) => async (c: Context) => {
@@ -93,30 +126,15 @@ ${waiting ? raw('<script>setTimeout(() => location.reload(), 4000)</script>') : 
     withProject(async (c, p) => {
       const back = `${base(p)}/files`;
       const form = await c.req.parseBody({ all: true });
-      const list = ([] as unknown[]).concat(form.files ?? []).filter((x): x is File => x instanceof File && x.size > 0);
+      const list = uploadsIn(form.files);
       if (!list.length) return c.redirect(say(back, 'err', 'Pick at least one file.'));
-      const me = current()?.me.id ?? null;
       const added: string[] = [];
       const already: string[] = [];
       try {
         for (const file of list) {
-          const name = file.name.replace(/[\u0000-\u001f\\/]/g, '_').slice(-255) || 'file';
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          const sha = sha256(bytes);
-          const found = (await pool.query('SELECT original_filename FROM file WHERE project_id = $1 AND sha256 = $2', [p.id, sha])).rows[0];
-          if (found) { already.push(`${name} (same as ${found.original_filename})`); continue; }
-          const key = originalKey(p.id, sha, extOf(name));
-          await store.put(key, bytes);
-          const kind = kindOf(name);
-          const r = await pool.query(`INSERT INTO file (project_id, original_filename, storage_key, sha256, mime_type, size_bytes, preview_status, uploaded_by_person_id)
-              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING id`,
-            [p.id, name, key, sha, mimeOf(name), bytes.byteLength, kind === 'other' ? 'not_supported' : 'pending', me]);
-          if (!r.rowCount) { already.push(name); continue; }
-          if (kind === 'other') {
-            const what = UNSHOWN[extOf(name)];
-            await pool.query('UPDATE file SET preview_note = $2 WHERE id = $1', [r.rows[0].id, `${what ? `A ${what}: ` : ''}kept as uploaded; this site can't show it. Download it to open it.`]);
-          } else queuePreview(Number(r.rows[0].id));
-          added.push(name);
+          const r = await files.save(p, file);
+          if (r.existed) already.push(r.name === file.name ? r.name : `${file.name} (same as ${r.name})`);
+          else added.push(r.name);
         }
       } catch (e) {
         return c.redirect(say(back, 'err', dbMessage(e)));
@@ -154,6 +172,7 @@ ${waiting ? raw('<script>setTimeout(() => location.reload(), 4000)</script>') : 
     const body = html`${projectBar(p, html`<a href="${base(p)}/files">Files</a> /`)}<h1 class="break-all">${f.original_filename}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <div class="mb-4 flex flex-wrap items-center gap-2 text-[14px]">${statusPill(f.preview_status)}<span class="text-muted">${KIND_TEXT[kind]} · ${fmtSize(Number(f.size_bytes))} · ${f.uploaded_by ?? 'someone'}, ${fmtTime(f.uploaded_at)}</span>
 <a class="btn light ml-auto" href="${url}/original">Download original</a>
+${canEdit('drawings') && !usedBy.length && ['dwg', 'dxf', 'pdf', 'ifc', 'image'].includes(kind) ? html`<form method="post" action="${base(p)}/drawings/from-file/${f.id}" class="m-0"><button title="Put it on the drawings register: number and title from the file name">Make it a drawing</button></form>` : ''}
 ${canEdit('drawings') && ['failed', 'ready'].includes(f.preview_status) && kind !== 'other' ? html`<form method="post" action="${url}/retry" class="m-0"><button class="btn light" title="Make the preview again">Make preview again</button></form>` : ''}</div>
 ${view}
 ${f.preview_note ? html`<details class="sheet mt-4 p-4" ${f.preview_status === 'failed' ? raw('open') : ''}><summary class="cursor-pointer text-[14px] font-medium">${f.preview_status === 'failed' ? 'What went wrong' : 'Notes from the conversion (what may look wrong)'}</summary>

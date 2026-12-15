@@ -1,6 +1,6 @@
 // Section 1: projects. List, add, edit, and a project page that shows every part a project has.
 import type { LocalStore } from '../scripts/lib/storage.ts';
-import { addFileRoutes } from './files.ts';
+import { addFileRoutes, fileService } from './files.ts';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
@@ -261,7 +261,8 @@ ${p.notes ? html`<div class="col-span-2 border-t border-line pt-3 text-[14px] te
   addRoomRoutes(app, pool);
   addTaskRoutes(app, pool);
   addProjectVendorRoutes(app, pool);
-  addDrawingRoutes(app, pool);
-  addFileRoutes(app, pool, store);
+  const files = fileService(pool, store);
+  addDrawingRoutes(app, pool, files);
+  addFileRoutes(app, pool, files);
   return app;
 }

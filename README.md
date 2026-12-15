@@ -64,7 +64,7 @@ Then open http://localhost:8181. Screens are added one section at a time:
 5. Tasks: board and list, the 31-step template (brief to handover), prerequisites, people, alerts and history; the database refuses moves out of order (done)
 6. Vendors: directory with trades (design, supply, install, maintain), and vendors on each project's tasks; the database refuses a vendor without the task's trade (done)
 7. Drawings: the register, revisions with what changed, and Issue for construction, which marks the old GFC revision superseded (done)
-8. Files (on the Drawings tab: Register | Files): upload anything; DWG and DXF drawn in the browser, IFC in 3D, PDFs and photos as pictures, each drawing revision can carry its file (done; docs/FILES.md)
+8. Files (on the Drawings tab: Register | Files): upload anything; DWG and DXF drawn in the browser, IFC in 3D, PDFs and photos as pictures, each drawing revision can carry its file (done; docs/FILES.md). **Add drawings** takes the files themselves: a name like `A-101 Living room R1.dwg` fills in number, title and revision, a number already on the register becomes its next revision, and several files add several drawings at once; any uploaded file has **Make it a drawing**
 9. Messages, then Approvals, BOQ, imports (next)
 
 How a studio runs a project, how each role would use these screens, and what the app still lacks: docs/RESEARCH.md.
