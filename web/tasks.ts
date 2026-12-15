@@ -1,7 +1,7 @@
 // Section 5: tasks. The order of work: a board of what's waiting, ready, under way and finished;
 // a page per task with its prerequisites, people, alerts and history. The database enforces the order.
 import type { Context, Hono } from 'hono';
-import { html } from 'hono/html';
+import { html, raw } from 'hono/html';
 import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { vendorOptions } from './vendors.ts';
@@ -17,17 +17,62 @@ const STATUS_HELP: Record<string, string> = {
   done: 'finished', verified: 'finished and checked by the studio', cancelled: 'not happening (counts as finished for what waits on it)',
 };
 const COLUMNS: [string, string][] = [['waiting', 'Waiting'], ['ready', 'Ready to start'], ['confirmed', 'Confirmed'], ['in_progress', 'In progress'], ['done', 'Done']];
+const DROP_STATUS: Record<string, string> = { waiting: 'planned', ready: 'planned', confirmed: 'confirmed', in_progress: 'in_progress', done: 'done', cancelled: 'cancelled' };
+
+// Drag a card onto a column: posts the same status change as the "Move to" buttons, so the database's rules decide.
+// The page reloads with the result; a refused move leaves the card where it was, with the reason on top.
+const BOARD_JS = `(() => {
+  const board = document.querySelector('[data-board]');
+  if (!board) return;
+  let dragged = null;
+  board.addEventListener('dragstart', (e) => {
+    const card = e.target.closest && e.target.closest('.tcard');
+    if (!card) return;
+    dragged = card;
+    e.dataTransfer.setData('text/plain', card.dataset.no);
+    e.dataTransfer.effectAllowed = 'move';
+    card.classList.add('dragging');
+    board.classList.toggle('drag-waiting', card.dataset.waiting === '1');
+  });
+  board.addEventListener('dragend', () => {
+    if (dragged) dragged.classList.remove('dragging');
+    board.classList.remove('drag-waiting');
+    board.querySelectorAll('.over').forEach((x) => x.classList.remove('over'));
+  });
+  board.querySelectorAll('[data-drop]').forEach((col) => {
+    col.addEventListener('dragover', (e) => { if (dragged) { e.preventDefault(); col.classList.add('over'); } });
+    col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+    col.addEventListener('drop', (e) => {
+      e.preventDefault();
+      col.classList.remove('over');
+      if (!dragged || col.dataset.drop === dragged.dataset.from) return;
+      col.appendChild(dragged);
+      const form = document.getElementById('move-form');
+      form.action = board.dataset.base + '/tasks/' + dragged.dataset.no + '/status';
+      form.querySelector('[name=status]').value = col.dataset.drop;
+      form.submit();
+    });
+  });
+})();`;
+
 const column = (t: Row) =>
   t.status === 'planned' ? (t.waiting_on ? 'waiting' : 'ready') : t.status === 'verified' ? 'done' : t.status;
 
 const CSS = html`<style>
 .board{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto}
+.board .col{max-height:62vh;overflow-y:auto}
 .col{background:#efefec;border-radius:8px;padding:8px}
 .col h3{font-size:13px;margin:2px 4px 8px;color:#444}
 .tcard{display:block;background:#fff;border:1px solid #e2e2de;border-radius:6px;padding:8px 10px;margin-bottom:8px;color:inherit;text-decoration:none}
 .tcard:hover{border-color:#999}
 .tcard .meta{font-size:12px;color:#666}
 .tcard .wait{font-size:12px;color:#8a5a00;margin-top:4px}
+.tcard[draggable]{cursor:grab}.tcard.dragging{opacity:.45}
+.col.over{outline:2px dashed #1a56b0;outline-offset:-2px;background:#e8eef8}
+.refuse{display:none;font-size:12px;color:#8a1c12;margin:-4px 4px 8px}
+.drag-waiting .col[data-started] .refuse{display:block}
+.drag-waiting .col[data-started]{background:#fbe9e7}
+.cancel-zone{margin-top:10px;min-height:44px}
 .st{font-size:12px;padding:1px 8px;border-radius:10px;background:#eee;white-space:nowrap}
 .st.ready{background:#e3f0ff;color:#174a8b}.st.waiting{background:#fff1c2;color:#6b5300}.st.confirmed{background:#ece3ff;color:#4a2a8b}
 .st.in_progress{background:#dff3e4;color:#1d5e22}.st.done,.st.verified{background:#1d5e22;color:#fff}.st.cancelled{background:#ddd;color:#666}
@@ -76,7 +121,9 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
   const n = (f: Form, k: string) => (f[k] ? Number(f[k]) : null);
 
   const loadTasks = async (projectId: number) => (await pool.query(`
-    SELECT b.*, t.space_id, t.owner_person_id, s.name AS room
+    SELECT b.*, t.space_id, t.owner_person_id, s.name AS room,
+           (SELECT string_agg('#' || x.task_no, ', ' ORDER BY x.task_no) FROM task_dependency d JOIN task x ON x.id = d.depends_on_task_id
+             WHERE d.task_id = t.id AND NOT task_status_finished(x.status)) AS waiting_nos
       FROM task_board b JOIN task t ON t.id = b.task_id LEFT JOIN space s ON s.id = t.space_id
      WHERE b.project_id = $1 ORDER BY b.task_no`, [projectId])).rows as Row[];
 
@@ -109,11 +156,19 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
 <li>When a task's last prerequisite finishes, its owner gets a "can start" alert (no owner: the project leads).</li>
 <li>Owners and people on a task must be on the project team.</li></ul></div>`;
 
-    const boardHtml = html`<div class="board">${COLUMNS.map(([k, title]) => html`<div class="col"><h3>${title} (${counts[k]})</h3>
-${tasks.filter((t) => column(t) === k).map((t) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}"><b>#${t.task_no}</b> ${t.name}
+    const card = (t: Row) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}" draggable="true" data-no="${t.task_no}"
+ data-from="${DROP_STATUS[column(t)]}" data-waiting="${t.waiting_on ? '1' : ''}"><b>#${t.task_no}</b> ${t.name}
 <div class="meta">${[t.trade, t.room, t.owner].filter(Boolean).join(' · ')}${t.status === 'verified' ? ' · verified' : ''}</div>
-${t.waiting_on ? html`<div class="wait">waits on ${t.waiting_on.replace(/#(\d+) [^,]*/g, '#$1')}</div>` : ''}</a>`)}</div>`)}</div>
-${cancelled.length ? html`<p class="small muted">Cancelled: ${cancelled.map((t, i) => html`${i ? ', ' : ''}<a href="${base(p)}/tasks/${t.task_no}">#${t.task_no} ${t.name}</a>`)}</p>` : ''}`;
+${t.waiting_nos ? html`<div class="wait">waits on ${t.waiting_nos}</div>` : ''}</a>`;
+    const boardHtml = html`<div data-board data-base="${base(p)}">
+<p class="small muted" style="margin:0 0 8px">Drag a card to another column to change its status, or click it to open the task.</p>
+<div class="board">${COLUMNS.map(([k, title]) => html`<div class="col" data-drop="${DROP_STATUS[k]}" ${['confirmed', 'in_progress', 'done'].includes(k) ? raw('data-started') : ''}>
+<h3>${title} (${counts[k]})</h3><div class="refuse">still waiting: the database will refuse</div>
+${tasks.filter((t) => column(t) === k).map(card)}</div>`)}</div>
+<div class="col cancel-zone" data-drop="cancelled"><h3>Cancelled (${cancelled.length}) <span class="muted" style="font-weight:400">drop a card here to cancel it; drag it back to Ready to restore it</span></h3>
+<div style="display:flex;gap:8px;flex-wrap:wrap">${cancelled.map(card)}</div></div>
+<form id="move-form" method="post" hidden><input name="status"><input name="back" value="${base(p)}/tasks"></form>
+<script>${raw(BOARD_JS)}</script></div>`;
 
     const listHtml = html`<table><tr><th>#</th><th>Task</th><th>Stage</th><th>Trade</th><th>Owner</th><th>Waiting on</th><th>Planned</th><th>Status</th><th>Move to</th></tr>
 ${tasks.map((t) => html`<tr><td>${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
