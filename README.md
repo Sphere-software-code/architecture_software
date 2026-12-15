@@ -63,7 +63,8 @@ Then open http://localhost:8181. Screens are added one section at a time:
 4. Site visits, rooms, measurements and problems: paste shorthand, upload the Excel template or add one at a time, each checked and previewed before saving (done)
 5. Tasks: board and list, the 31-step template (brief to handover), prerequisites, people, alerts and history; the database refuses moves out of order (done)
 6. Vendors: directory with trades (design, supply, install, maintain), and vendors on each project's tasks; the database refuses a vendor without the task's trade (done)
-7. Drawings, then approvals, BOQ, messages, files, imports (next, in the order on the project page)
+7. Drawings: the register, revisions with what changed, and Issue for construction, which marks the old GFC revision superseded (done)
+8. Approvals, then BOQ, messages, files, imports (next, in the order on the project page)
 
 How a studio runs a project, how each role would use these screens, and what the app still lacks: docs/RESEARCH.md.
 

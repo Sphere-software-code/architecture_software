@@ -11,6 +11,7 @@ import { addVisitRoutes } from './visits.ts';
 import { addRoomRoutes } from './rooms.ts';
 import { addTaskRoutes } from './tasks.ts';
 import { addProjectVendorRoutes } from './vendors.ts';
+import { addDrawingRoutes } from './drawings.ts';
 
 type Form = Record<string, string>;
 const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
@@ -25,7 +26,7 @@ const PARTS: { key: string; title: string; what: string; sql: string; href?: str
   { key: 'observations', title: 'Open problems', what: 'Cracks, damp, leaks... with severity and the action needed.', sql: `SELECT count(*) FROM observation WHERE project_id = $1 AND status IN ('open','in_progress')`, href: 'problems' },
   { key: 'tasks', title: 'Tasks', what: 'The order of work (31 steps from brief to handover, from a template), with the rule that a step waits for its prerequisites.', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
   { key: 'vendors', title: 'Vendors on tasks', what: 'Which vendor does, checks or approves each task; a vendor must have that trade.', sql: 'SELECT count(DISTINCT task_id) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL', href: 'vendors' },
-  { key: 'drawings', title: 'Drawings', what: 'Drawing sheets and their revisions; only one revision can be issued for construction.', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1' },
+  { key: 'drawings', title: 'Drawings', what: 'The drawing register: sheets and revisions; site works only from the one revision issued for construction (GFC).', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1', href: 'drawings' },
   { key: 'approvals', title: 'Approvals', what: 'Client sign-offs on layout, design and BOQ, and drawing approvals.', sql: 'SELECT count(*) FROM approval WHERE project_id = $1' },
   { key: 'boq', title: 'BOQ', what: 'Bill of quantities: lines by room and trade, qty × rate.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
   { key: 'messages', title: 'Messages', what: 'The project thread: app, WhatsApp, email and call notes.', sql: 'SELECT count(*) FROM message WHERE project_id = $1' },
@@ -184,5 +185,6 @@ ${PARTS.map((part, i) => html`<div class="part"><div><span class="n">${counts[i]
   addRoomRoutes(app, pool);
   addTaskRoutes(app, pool);
   addProjectVendorRoutes(app, pool);
+  addDrawingRoutes(app, pool);
   return app;
 }
