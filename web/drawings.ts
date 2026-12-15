@@ -298,8 +298,10 @@ ${textarea('notes', 'Notes', f.notes)}</div></details>
 
     const fileCell = (r: Row) => r.file_id
       ? html`<a href="${base(p)}/files/${r.file_id}" class="small">${r.file_name}</a>`
-      : files.length && canEdit('drawings')
-        ? html`<form method="post" action="${url}/revisions/${r.id}/file" style="display:flex;gap:6px"><select name="file_id" aria-label="File for ${r.revision_code}">${files.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><button class="btn light">Attach</button></form>`
+      : canEdit('drawings')
+        ? html`<form method="post" action="${url}/revisions/${r.id}/file" enctype="multipart/form-data" class="m-0">
+<label class="btn" style="cursor:pointer;white-space:nowrap">Upload file<input type="file" name="file" accept=".dwg,.dxf,.pdf,.ifc,.png,.jpg,.jpeg" hidden onchange="this.form.submit()"></label></form>
+${files.length ? html`<details class="small" style="margin-top:6px"><summary>or one already uploaded</summary><form method="post" action="${url}/revisions/${r.id}/file" style="display:flex;gap:6px;margin-top:6px"><select name="file_id" aria-label="File for ${r.revision_code}">${files.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><button class="btn light">Attach</button></form></details>` : ''}`
         : html`<span class="small muted">none</span>`;
     const revRow = (r: Row) => html`<tr><td><b>${r.revision_code}</b></td><td>${pill(r.status)}</td><td>${fileCell(r)}</td><td class="small">${r.change_note ?? ''}</td>
 <td class="small">${r.prepared_by ?? ''}</td><td class="small">${fmtTime(r.created_at)}</td><td class="small">${r.issued_at ? fmtTime(r.issued_at) : ''}</td>
@@ -387,13 +389,19 @@ ${files.length ? select('file_id', 'Or a file already uploaded', files, keep?.fi
   // (sets issued before files could be uploaded), never swaps the file it went to site with.
   app.post('/:code/drawings/:id{[0-9]+}/revisions/:rev{[0-9]+}/file', withProject(async (c, p) => {
     const id = c.req.param('id')!;
-    const f = (await c.req.parseBody()) as Form;
-    if (!str(f, 'file_id')) return c.redirect(say(`${base(p)}/drawings/${id}`, 'err', 'Pick a file to attach.'));
+    const body = await c.req.parseBody({ all: true });
+    const f = formOf(body);
+    const up = uploadsIn(body.file)[0];
+    if (!up && !str(f, 'file_id')) return c.redirect(say(`${base(p)}/drawings/${id}`, 'err', 'Pick a file to attach.'));
     try {
+      const rev = (await pool.query(`SELECT 1 FROM drawing_revision WHERE project_id = $1 AND drawing_id = $2 AND id = $3
+          AND (status IN ('draft','for_review','approved') OR file_id IS NULL)`, [p.id, id, c.req.param('rev')])).rowCount;
+      if (!rev) return c.redirect(say(`${base(p)}/drawings/${id}`, 'err', 'An issued revision keeps the file it was issued with.'));
+      if (up) f.file_id = String((await files.save(p, up)).id);
       const r = await pool.query(`UPDATE drawing_revision SET file_id = $4 WHERE project_id = $1 AND drawing_id = $2 AND id = $3
           AND (status IN ('draft','for_review','approved') OR file_id IS NULL)`,
         [p.id, id, c.req.param('rev'), str(f, 'file_id')]);
-      return c.redirect(say(`${base(p)}/drawings/${id}`, r.rowCount ? 'ok' : 'err', r.rowCount ? 'File attached.' : 'An issued revision keeps the file it was issued with.'));
+      return c.redirect(say(`${base(p)}/drawings/${id}`, r.rowCount ? 'ok' : 'err', r.rowCount ? (up ? 'File attached. Its preview is being made.' : 'File attached.') : 'An issued revision keeps the file it was issued with.'));
     } catch (e) {
       return c.redirect(say(`${base(p)}/drawings/${id}`, 'err', message(e)));
     }
