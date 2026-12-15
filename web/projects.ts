@@ -102,15 +102,14 @@ export function projectRoutes(pool: pg.Pool): Hono {
              (SELECT count(*) FROM site_visit v WHERE v.project_id = p.id) AS visits,
              (SELECT count(*) FROM task t WHERE t.project_id = p.id) AS tasks
         FROM project p LEFT JOIN client c ON c.id = p.client_id ORDER BY p.id DESC`)).rows;
-    const body = html`<h1>Projects</h1>
+    const body = html`<div class="head"><h1>Projects</h1><a class="btn" href="#add" onclick="document.getElementById('add').open=true">+ New project</a></div>
 ${okBox(c.req.query('ok'))}
 ${rows.length
-  ? html`<table><tr><th>Code</th><th>Name</th><th>Client</th><th>City</th><th>Type</th><th>Status</th><th>Rooms</th><th>Visits</th><th>Tasks</th></tr>
-${rows.map((r) => html`<tr><td><a href="/projects/${encodeURIComponent(r.code)}">${r.code}</a></td><td>${r.name}</td><td>${r.client ?? ''}</td>
+  ? html`<table><tr><th>Project</th><th>Code</th><th>Client</th><th>City</th><th>Type</th><th>Status</th><th>Rooms</th><th>Visits</th><th>Tasks</th></tr>
+${rows.map((r) => html`<tr><td><a href="/projects/${encodeURIComponent(r.code)}">${r.name}</a></td><td><span class="code">${r.code}</span></td><td>${r.client ?? ''}</td>
 <td>${r.city ?? ''}</td><td>${r.project_type}</td><td>${r.status.replaceAll('_', ' ')}</td><td>${r.rooms}</td><td>${r.visits}</td><td>${r.tasks}</td></tr>`)}</table>`
   : html`<p class="muted">No projects yet. Add your first one below.</p>`}
-<h2>Add a project</h2>
-${await projectForm({}, '/projects', 'Add project')}`;
+<details class="box" id="add" ${rows.length ? '' : 'open'}><summary>New project</summary>${await projectForm({}, '/projects', 'Add project')}</details>`;
     return c.html(page('Projects', 'projects', body));
   });
 

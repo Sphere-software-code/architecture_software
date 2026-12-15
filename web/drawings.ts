@@ -32,10 +32,10 @@ export function nextRevisionCode(last: string | null | undefined): string {
   return m ? `${m[1]}${Number(m[2]) + 1}` : '';
 }
 
-const CSS = html`<style>.rv{font-size:12px;padding:1px 8px;border-radius:10px;background:#eee;white-space:nowrap}
-.rv.for_review{background:#fff1c2;color:#6b5300}.rv.approved{background:#e3ecf8;color:#1d3f73}
-.rv.issued_for_construction{background:#1f6f3a;color:#fff}.rv.superseded{background:#f2f2f2;color:#888;text-decoration:line-through}
-.behind{color:#9a5b00}</style>`;
+const CSS = html`<style>.rv{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2);white-space:nowrap}
+.rv.for_review{background:#fffbeb;color:#92400e}.rv.approved{background:#eff6ff;color:#1d4ed8}
+.rv.issued_for_construction{background:#15803d;color:#fff}.rv.superseded{background:#f5f5f4;color:#a8a29e;text-decoration:line-through}
+.behind{color:var(--warn);font-weight:600}</style>`;
 const pill = (status: string) => html`<span class="rv ${status}">${STATUS_TEXT[status] ?? words(status)}</span>`;
 
 export function addDrawingRoutes(app: Hono, pool: pg.Pool): void {

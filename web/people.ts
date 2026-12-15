@@ -38,16 +38,15 @@ export function peopleRoutes(pool: pg.Pool): Hono {
       SELECT p.*, (SELECT string_agg(pr.code, ', ' ORDER BY pr.code) FROM project_member m JOIN project pr ON pr.id = m.project_id
                     WHERE m.person_id = p.id AND m.left_on IS NULL) AS projects
         FROM person p ORDER BY p.is_active DESC, p.full_name`)).rows as Row[];
-    const body = html`<h1>People</h1>
+    const body = html`<div class="head"><h1>People</h1><a class="btn" href="#add" onclick="document.getElementById('add').open=true">+ Add a person</a></div>
 <p class="muted">Everyone at the studio who can be put on a project team. Their usual role is a default; each project can give them a different one.</p>
 ${okBox(c.req.query('ok'))}
 ${rows.length
   ? html`<table><tr><th>Name</th><th>Usual role</th><th>Email</th><th>Phone</th><th>On projects now</th><th></th></tr>
 ${rows.map((r) => html`<tr class="${r.is_active ? '' : 'muted'}"><td>${r.full_name}${r.is_active ? '' : ' (inactive)'}</td><td>${r.role.replaceAll('_', ' ')}</td>
-<td>${r.email ?? ''}</td><td>${r.phone ?? ''}</td><td>${r.projects ?? ''}</td><td><a href="/people/${r.id}">edit</a></td></tr>`)}</table>`
+<td>${r.email ?? ''}</td><td>${r.phone ?? ''}</td><td>${r.projects ?? ''}</td><td><a class="btn light" href="/people/${r.id}">Edit</a></td></tr>`)}</table>`
   : html`<p class="muted">Nobody yet. Add the studio's people below.</p>`}
-<h2>Add a person</h2>
-${await personForm({}, '/people', 'Add person')}`;
+<details class="box" id="add" ${rows.length ? '' : 'open'}><summary>Add a person</summary>${await personForm({}, '/people', 'Add person')}</details>`;
     return c.html(page('People', 'people', body));
   });
 

@@ -41,8 +41,8 @@ ${obs.map((o) => html`<tr>${withRoom ? html`<td>${o.room ?? 'whole site'}</td>` 
 <button class="btn light">Set</button></form></td></tr>`)}</table>`;
   }
 
-  const SEV_CSS = html`<style>.sev{font-size:12px;padding:1px 7px;border-radius:10px;background:#eee}
-.sev.critical{background:#8a1c12;color:#fff}.sev.high{background:#f3b8b1;color:#6b1a10}.sev.medium{background:#fff1c2;color:#6b5300}.sev.low{background:#e6efe6;color:#2f5a33}</style>`;
+  const SEV_CSS = html`<style>.sev{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2)}
+.sev.critical{background:#b42318;color:#fff}.sev.high{background:#fef3f2;color:#b42318}.sev.medium{background:#fffbeb;color:#92400e}.sev.low{background:#f0fdf4;color:#15803d}</style>`;
 
   const measurementsSql = (where: string) => `
     SELECT m.*, s.name AS room, v.visit_date FROM measurement m JOIN site_visit v ON v.id = m.site_visit_id LEFT JOIN space s ON s.id = m.space_id

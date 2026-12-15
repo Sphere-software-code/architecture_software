@@ -67,12 +67,12 @@ ${bar(r.planned_start, r.planned_end, 'tl-plan')}${bar(r.actual_start, r.actual_
 
   const CSS = html`<style>
 .tl-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:4px 0}
-.tl-track{position:relative;height:18px;background:#f1f1ee;border-radius:4px}
-.tl-plan{position:absolute;top:2px;height:6px;background:#9db4d8;border-radius:3px}
-.tl-act{position:absolute;top:10px;height:6px;background:#2f6b3a;border-radius:3px}
-.tl-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#c0392b}
+.tl-track{position:relative;height:18px;background:#eceae6;border-radius:6px}
+.tl-plan{position:absolute;top:2px;height:6px;background:#9cc5c1;border-radius:3px}
+.tl-act{position:absolute;top:10px;height:6px;background:#1d5c63;border-radius:3px}
+.tl-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#c2410c}
 .key{display:inline-block;width:12px;height:6px;border-radius:3px;margin:0 3px 0 10px;vertical-align:middle}
-.key.plan{background:#9db4d8}.key.act{background:#2f6b3a}.key.now{background:#c0392b;width:2px;height:10px}
+.key.plan{background:#9cc5c1}.key.act{background:#1d5c63}.key.now{background:#c2410c;width:2px;height:10px}
 table.plan input,table.plan select{padding:5px 6px;font-size:14px}
 table.plan td{padding:6px}
 </style>`;

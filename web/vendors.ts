@@ -68,7 +68,7 @@ ${textarea('notes', 'Notes', f.notes)}`;
         FROM vendor v
        WHERE $1::text IS NULL OR EXISTS (SELECT 1 FROM vendor_trade vt JOIN trade t ON t.id = vt.trade_id WHERE vt.vendor_id = v.id AND t.code = $1)
        ORDER BY v.is_active DESC, v.name`, [only || null])).rows as Row[];
-    const body = html`<h1>Vendors</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+    const body = html`<div class="head"><h1>Vendors</h1><a class="btn" href="#add" onclick="document.getElementById('add').open=true">+ Add a vendor</a></div>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <p class="muted">Contractors and suppliers. Each is set up for the trades they work in, and whether they design, supply, install or maintain.
 A vendor can only be put on a task whose trade they are set up for.</p>
 <form method="get" style="display:flex;gap:8px;max-width:420px;margin-bottom:12px">
@@ -78,10 +78,10 @@ ${rows.map((v) => html`<tr class="${v.is_active ? '' : 'muted'}"><td><a href="/v
 <td class="small">${v.trades ?? html`<span class="muted">no trades yet</span>`}</td><td>${v.city ?? ''}</td>
 <td class="small">${[v.contact_person, v.phone, v.whatsapp && v.whatsapp !== v.phone ? `WhatsApp ${v.whatsapp}` : null].filter(Boolean).join(' · ')}</td><td>${v.open_tasks}</td></tr>`)}</table>`
   : html`<p class="muted">${only ? 'No vendors for that trade.' : 'No vendors yet. Add them below, or with the vendors sheet of the Excel template on a site visit.'}</p>`}
-<h2>Add a vendor</h2>
-<form method="post" action="/vendors" class="grid card">${vendorFields({}, false)}
+<details class="box" id="add" ${rows.length ? '' : 'open'}><summary>Add a vendor</summary>
+<form method="post" action="/vendors" class="grid">${vendorFields({}, false)}
 ${select('trade_id', 'First trade', tr.map((t) => [String(t.id), t.name] as [string, string]), null, { blank: '(add trades later)' })}
-<div><span class="small">In that trade they</span>${doesBoxes()}</div><div><button>Add vendor</button></div></form>`;
+<div><span class="small">In that trade they</span>${doesBoxes()}</div><div><button>Add vendor</button></div></form></details>`;
     return c.html(page('Vendors', 'vendors', body));
   });
 

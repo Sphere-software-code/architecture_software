@@ -59,26 +59,33 @@ const column = (t: Row) =>
   t.status === 'planned' ? (t.waiting_on ? 'waiting' : 'ready') : t.status === 'verified' ? 'done' : t.status;
 
 const CSS = html`<style>
-.board{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto}
-.board .col{max-height:62vh;overflow-y:auto}
-.col{background:#efefec;border-radius:8px;padding:8px}
-.col h3{font-size:13px;margin:2px 4px 8px;color:#444}
-.tcard{display:block;background:#fff;border:1px solid #e2e2de;border-radius:6px;padding:8px 10px;margin-bottom:8px;color:inherit;text-decoration:none}
-.tcard:hover{border-color:#999}
-.tcard .meta{font-size:12px;color:#666}
-.tcard .wait{font-size:12px;color:#8a5a00;margin-top:4px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(178px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
+.board .col{max-height:64vh;overflow-y:auto}
+.col{background:#eceae6;border-radius:12px;padding:10px}
+.col h3{font-size:13px;font-weight:600;margin:2px 4px 10px;color:var(--ink2);display:flex;align-items:center;gap:7px}
+.col h3::before{content:"";width:8px;height:8px;border-radius:50%;background:#a8a29e;flex:none}
+.board .col:nth-child(1) h3::before{background:#d97706}.board .col:nth-child(2) h3::before{background:#2563eb}
+.board .col:nth-child(3) h3::before{background:#7c3aed}.board .col:nth-child(4) h3::before{background:#0d9488}
+.board .col:nth-child(5) h3::before{background:#16a34a}
+.tcard{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;color:inherit;text-decoration:none;
+box-shadow:0 1px 2px rgba(28,25,23,.06);font-size:14px;line-height:1.4;transition:box-shadow .15s,transform .15s}
+.tcard b{color:var(--muted);font-weight:600;margin-right:2px}
+.tcard:hover{box-shadow:var(--shadow-up);transform:translateY(-1px);border-color:var(--line2)}
+.tcard .meta{font-size:12px;color:var(--muted);margin-top:4px}
+.tcard .wait{display:inline-block;font-size:11.5px;font-weight:600;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:999px;padding:1px 8px;margin-top:6px}
 .tcard[draggable]{cursor:grab}.tcard.dragging{opacity:.45}
-.col.over{outline:2px dashed #1a56b0;outline-offset:-2px;background:#e8eef8}
-.refuse{display:none;font-size:12px;color:#8a1c12;margin:-4px 4px 8px}
+.col.over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+.refuse{display:none;font-size:12px;color:var(--bad);margin:-4px 4px 8px}
 .drag-waiting .col[data-started] .refuse{display:block}
-.drag-waiting .col[data-started]{background:#fbe9e7}
-.cancel-zone{margin-top:10px;min-height:44px}
-.prereq-pick{max-height:220px;overflow-y:auto;border:1px solid #c9c9c4;border-radius:6px;background:#fff;padding:6px 10px;columns:2 300px;margin-top:4px}
-.prereq-pick label{flex-direction:row;align-items:baseline;gap:6px;font-size:14px;color:#1d1d1f;padding:2px 0;break-inside:avoid}
+.drag-waiting .col[data-started]{background:#fdecea}
+.cancel-zone{margin-top:12px;min-height:48px;border:1px dashed var(--line2);background:transparent}
+.cancel-zone h3::before{display:none}
+.prereq-pick{max-height:230px;overflow-y:auto;border:1px solid var(--line2);border-radius:8px;background:#fff;padding:8px 12px;columns:2 300px;margin-top:6px}
+.prereq-pick label{flex-direction:row;align-items:baseline;gap:8px;font-size:14px;font-weight:400;color:var(--ink);padding:3px 0;break-inside:avoid}
 .prereq-pick input{width:auto}
-.st{font-size:12px;padding:1px 8px;border-radius:10px;background:#eee;white-space:nowrap}
-.st.ready{background:#e3f0ff;color:#174a8b}.st.waiting{background:#fff1c2;color:#6b5300}.st.confirmed{background:#ece3ff;color:#4a2a8b}
-.st.in_progress{background:#dff3e4;color:#1d5e22}.st.done,.st.verified{background:#1d5e22;color:#fff}.st.cancelled{background:#ddd;color:#666}
+.st{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2);white-space:nowrap}
+.st.ready{background:#eff6ff;color:#1d4ed8}.st.waiting{background:#fffbeb;color:#92400e}.st.confirmed{background:#f5f3ff;color:#6d28d9}
+.st.in_progress{background:#f0fdfa;color:#0f766e}.st.done,.st.verified{background:#f0fdf4;color:#15803d}.st.cancelled{background:#f5f5f4;color:#78716c;text-decoration:line-through}
 .moves{display:flex;flex-wrap:wrap;gap:6px}
 </style>`;
 
@@ -200,7 +207,7 @@ ${sets.map((s) => html`<div class="card"><b>${s.name}</b> <span class="muted sma
 ${s.used ? html`<p class="small" style="margin:8px 0 0">Already added to this project.</p>`
   : html`<form method="post" action="${base(p)}/tasks/from-template" style="margin-top:8px"><input type="hidden" name="set" value="${s.code}">
 <button>Add these ${s.steps} steps with their order</button> <span class="small muted">numbers continue after any tasks already here</span>
-${tasks.length ? html`<div class="small" style="margin-top:6px;color:#9a5b00">This project already has ${tasks.length} tasks: adding these may give it a second copy of steps it has.</div>` : ''}</form>`}</div>`)}</details>
+${tasks.length ? html`<div class="small" style="margin-top:6px;color:var(--warn)">This project already has ${tasks.length} tasks: adding these may give it a second copy of steps it has.</div>` : ''}</form>`}</div>`)}</details>
 ${alerts.length ? html`<h2>Latest alerts</h2><table><tr><th>When</th><th>To</th><th>Alert</th></tr>
 ${alerts.map((a) => html`<tr><td class="small">${fmtTime(a.created_at)}</td><td>${a.full_name}</td><td>${a.title}<div class="small muted">${a.body}</div></td></tr>`)}</table>` : ''}
 ${rules}`;
@@ -275,7 +282,7 @@ ${rules}`;
     const body = html`${CSS}${crumbs(p, html`<a href="${base(p)}/tasks">Tasks</a> /`)}
 <h1>#${t.task_no} ${t.name} ${pill(t)}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <div class="card"><b>Move to</b>
-${unfinished.length ? html`<p class="small" style="margin:4px 0 8px;color:#8a5a00">Waiting on ${unfinished.map((x) => `#${x.task_no}`).join(', ')}: the database will refuse confirmed, in progress, done and verified until ${unfinished.length > 1 ? 'those are' : 'that is'} finished or cancelled.</p>` : ''}
+${unfinished.length ? html`<p class="small" style="margin:4px 0 8px;color:var(--warn)">Waiting on ${unfinished.map((x) => `#${x.task_no}`).join(', ')}: the database will refuse confirmed, in progress, done and verified until ${unfinished.length > 1 ? 'those are' : 'that is'} finished or cancelled.</p>` : ''}
 <div class="moves" style="margin-top:6px">${STATUSES.filter((s) => s !== t.status).map((s) => html`<form method="post" action="${url}/status"><input type="hidden" name="status" value="${s}">
 <button class="btn light" title="${STATUS_HELP[s]}">${STATUS_TEXT[s]}</button></form>`)}</div>
 <p class="small muted" style="margin:8px 0 0">${STATUSES.map((s, i) => html`${i ? ' · ' : ''}<b>${STATUS_TEXT[s]}</b>: ${STATUS_HELP[s]}`)}</p></div>
