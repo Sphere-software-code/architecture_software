@@ -32,9 +32,10 @@ export function nextRevisionCode(last: string | null | undefined): string {
   return m ? `${m[1]}${Number(m[2]) + 1}` : '';
 }
 
-const CSS = html`<style>.rv{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2);white-space:nowrap}
-.rv.for_review{background:#fffbeb;color:#92400e}.rv.approved{background:#eff6ff;color:#1d4ed8}
-.rv.issued_for_construction{background:#15803d;color:#fff}.rv.superseded{background:#f5f5f4;color:#a8a29e;text-decoration:line-through}
+const CSS = html`<style>.rv{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--muted);white-space:nowrap}
+.rv::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.rv.for_review{background:var(--wait-soft);color:var(--wait)}.rv.approved{background:var(--accent-soft);color:var(--accent)}
+.rv.issued_for_construction{background:var(--ok);color:#fff}.rv.superseded{text-decoration:line-through}
 .behind{color:var(--warn);font-weight:600}</style>`;
 const pill = (status: string) => html`<span class="rv ${status}">${STATUS_TEXT[status] ?? words(status)}</span>`;
 

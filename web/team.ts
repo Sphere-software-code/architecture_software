@@ -6,7 +6,7 @@ import { allowed, loadVocab } from '../scripts/lib/vocab.ts';
 import { today } from '../scripts/lib/cli.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { ROLE_HELP } from './people.ts';
-import { addButton, addDialog, dbMessage, errorBox, fmtDate, initials, input, okBox, page, select, toolbar, projectBar } from './ui.ts';
+import { addButton, addDialog, avatar, dbMessage, errorBox, fmtDate, input, okBox, page, select, toolbar, projectBar } from './ui.ts';
 
 /** Adds /:code/team routes to the projects app. */
 export function addTeamRoutes(app: Hono, pool: pg.Pool): void {
@@ -40,14 +40,22 @@ ${toolbar(`${current.length} on the team now`, addButton('Add someone'))}
 ${!hasLead && current.length ? html`<div class="err">No project lead on this team yet: alerts for tasks without an owner would reach nobody.</div>` : ''}
 
 ${current.length
-  ? html`<table><tr><th>Name</th><th>Role on this project</th><th>Joined</th><th>Tasks owned</th><th>Contact</th><th></th></tr>
-${current.map((m) => html`<tr><td><span class="inline-flex items-center gap-2"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-stone-100 text-[11px] font-bold text-stone-600">${initials(m.full_name)}</span><b class="font-semibold">${m.full_name}</b></span>${m.is_active ? '' : html` <span class="tag">inactive at studio</span>`}</td>
-<td><form method="post" action="/projects/${code}/team/${m.person_id}/role" style="display:flex;gap:6px">
-  <select name="project_role">${roleOptions.map(([v, t]) => html`<option value="${v}" ${v === m.project_role ? 'selected' : ''}>${t}</option>`)}</select>
-  <button class="btn light">Change</button></form></td>
-<td>${fmtDate(m.joined_on)}</td><td>${m.owns}</td><td class="small">${[m.email, m.phone].filter(Boolean).join(' · ')}</td>
-<td><form method="post" action="/projects/${code}/team/${m.person_id}/leave" style="display:flex;gap:6px">
-  <input type="date" name="left_on" value="${today()}" style="width:150px"><button class="btn light">Mark as left</button></form></td></tr>`)}</table>`
+  ? html`<div class="sheet divide-y divide-line">${current.map((m) => html`<div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+<div class="flex min-w-0 flex-1 items-center gap-3">${avatar(m.full_name)}<div class="min-w-0"><div class="truncate font-semibold">${m.full_name}${m.is_active ? '' : html` <span class="tag">inactive at studio</span>`}</div>
+<div class="text-[13px] text-muted">${[m.email, m.phone].filter(Boolean).join(' · ') || 'no contact details'}</div></div></div>
+<span class="pill ${m.project_role === 'project_lead' ? 'tone-info' : 'tone-plain'} nodot">${m.project_role.replaceAll('_', ' ')}</span>
+<span class="w-28 text-[13px] text-muted">joined ${fmtDate(m.joined_on)}</span><span class="w-20 text-[13px] text-muted">${m.owns} task${Number(m.owns) === 1 ? '' : 's'}</span>
+<button type="button" class="light min-h-9 px-3 text-[13px]" data-member="${m.person_id}" data-name="${m.full_name}" data-role="${m.project_role}">Change</button></div>`)}</div>
+<dialog id="member" class="dlg" aria-label="Change team member"><div class="dlg-head"><b class="display text-[19px]" data-title>Change</b><form method="dialog"><button class="light">Close</button></form></div>
+<div class="dlg-body flex flex-col gap-5">
+<form method="post" data-act="role" class="flex flex-col gap-3">${select('project_role', 'Role on this project', roleOptions, null)}<div><button>Save role</button></div></form>
+<form method="post" data-act="leave" class="flex flex-wrap items-end gap-3 border-t border-line pt-4"><label class="w-48">Left the project on<input type="date" name="left_on" value="${today()}"></label>
+<button class="light">Mark as left</button><span class="text-[13px] text-muted">Their tasks stay with their name on them.</span></form></div></dialog>
+<script>{const d=document.getElementById('member');for(const b of document.querySelectorAll('[data-member]'))b.addEventListener('click',()=>{
+const id=b.dataset.member;d.querySelector('[data-title]').textContent=b.dataset.name;
+d.querySelector('[data-act=role]').action='/projects/${code}/team/'+id+'/role';d.querySelector('[data-act=leave]').action='/projects/${code}/team/'+id+'/leave';
+for(const r of d.querySelectorAll('[name=project_role]'))r.checked=r.value===b.dataset.role;
+const s=d.querySelector('select[name=project_role]');if(s)s.value=b.dataset.role;d.showModal()});}</script>`
   : html`<p class="muted">Nobody yet.</p>`}
 
 

@@ -5,8 +5,15 @@ import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
 import { dbMessage, errorBox, fmtDate, okBox, page, projectBar } from './ui.ts';
+import { canEdit } from './access.ts';
 
 const STATUSES: [string, string][] = [['not_started', 'not started'], ['in_progress', 'in progress'], ['done', 'done'], ['skipped', 'skipped']];
+/** A stage's status as a pill, and the buttons that move it on. */
+const STAGE_TONE: Record<string, string> = { not_started: 'tone-plain', in_progress: 'tone-info', done: 'tone-ok', skipped: 'tone-plain' };
+const STAGE_PILL = (st: string) => html`<span class="pill ${STAGE_TONE[st] ?? 'tone-plain'}">${(STATUSES.find(([v]) => v === st) ?? [st, st])[1]}</span>`;
+const STAGE_MOVES: Record<string, [string, string][]> = {
+  not_started: [['in_progress', 'Start'], ['skipped', 'Skip']], in_progress: [['done', 'Mark done']], done: [['in_progress', 'Reopen']], skipped: [['not_started', 'Undo skip']],
+};
 const DAY = 86_400_000;
 const toDay = (d: string | null) => (d ? Date.parse(`${d}T00:00:00Z`) / DAY : null);
 
@@ -67,13 +74,13 @@ ${bar(r.planned_start, r.planned_end, 'tl-plan')}${bar(r.actual_start, r.actual_
 
   const CSS = html`<style>
 .tl-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:4px 0}
-.tl-track{position:relative;height:18px;background:#eceae6;border-radius:6px}
-.tl-plan{position:absolute;top:2px;height:6px;background:#9cc5c1;border-radius:3px}
-.tl-act{position:absolute;top:10px;height:6px;background:#1d5c63;border-radius:3px}
-.tl-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#c2410c}
+.tl-track{position:relative;height:18px;background:var(--fill);border-radius:6px}
+.tl-plan{position:absolute;top:2px;height:6px;background:#AFC0EA;border-radius:3px}
+.tl-act{position:absolute;top:10px;height:6px;background:var(--accent);border-radius:3px}
+.tl-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--late)}
 .key{display:inline-block;width:12px;height:6px;border-radius:3px;margin:0 3px 0 10px;vertical-align:middle}
-.key.plan{background:#9cc5c1}.key.act{background:#1d5c63}.key.now{background:#c2410c;width:2px;height:10px}
-table.plan input,table.plan select{padding:5px 6px;font-size:14px}
+.key.plan{background:#AFC0EA}.key.act{background:var(--accent)}.key.now{background:var(--late);width:2px;height:10px}
+table.plan input{min-height:36px;padding:4px 8px;font-size:14px}
 table.plan td{padding:6px}
 </style>`;
 
@@ -92,15 +99,22 @@ Setting a stage to <b>in progress</b> or <b>done</b> fills in today's date as it
 ${timeline(rows)}
 ${warn.length ? html`<div class="card small"><b>Worth a look</b> <span class="muted">(reminders only; nothing here stops a save)</span>
 <ul style="margin:6px 0 0;padding-left:18px">${warn.map((w) => html`<li>${w}</li>`)}</ul></div>` : ''}
-<form method="post" action="/projects/${code}/stages">
-<table class="plan"><tr><th>Stage</th><th>Status</th><th>Planned start</th><th>Planned end</th><th>Actual start</th><th>Actual end</th><th>Tasks done</th><th>Notes</th></tr>
-${rows.map((r) => html`<tr><td><b>${r.sort_order}.</b> ${r.name}</td>
-<td><select name="s${r.id}_status">${STATUSES.map(([v, t]) => html`<option value="${v}" ${v === r.status ? 'selected' : ''}>${t}</option>`)}</select></td>
-${(['planned_start', 'planned_end', 'actual_start', 'actual_end'] as const).map((k) => html`<td><input type="date" name="s${r.id}_${k}" value="${r[k]}"></td>`)}
-<td class="small">${r.tasks ? `${r.tasks_done} of ${r.tasks}` : html`<span class="muted">none</span>`}</td>
-<td><input name="s${r.id}_notes" value="${r.notes}"></td></tr>`)}
+${canEdit('stages') ? html`<form method="post" action="/projects/${code}/stages">
+<button class="sr-only" tabindex="-1">Save the plan</button>
+<table class="plan"><tr><th>Stage</th><th>Status</th><th>Planned <span class="font-normal normal-case">start, end</span></th><th>Actual <span class="font-normal normal-case">start, end</span></th><th>Tasks done</th><th>Notes</th></tr>
+${rows.map((r) => html`<tr><td><span class="font-mono text-[12px] text-muted">${String(r.sort_order).padStart(2, '0')}</span> <b class="font-medium">${r.name}</b></td>
+<td class="min-w-[210px]"><input type="hidden" name="s${r.id}_status" value="${r.status}"><div class="flex items-center gap-1.5 whitespace-nowrap">${STAGE_PILL(r.status)}
+${(STAGE_MOVES[r.status] ?? []).map(([to, text]) => html`<button class="light min-h-8 px-2.5 text-[12.5px]" name="move" value="${r.id}:${to}">${text}</button>`)}</div></td>
+${([['planned_start', 'planned_end'], ['actual_start', 'actual_end']] as const).map((pair) => html`<td><div class="flex w-[150px] flex-col gap-1.5">${pair.map((k) => html`<input type="date" aria-label="${k.replace('_', ' ')}" name="s${r.id}_${k}" value="${r[k]}">`)}</div></td>`)}
+<td class="small whitespace-nowrap">${r.tasks ? `${r.tasks_done} of ${r.tasks}` : html`<span class="muted">none</span>`}</td>
+<td><input class="min-w-36" name="s${r.id}_notes" value="${r.notes}"></td></tr>`)}
 </table>
-<p><button>Save the plan</button></p></form>`;
+<p class="mt-3 flex flex-wrap items-center gap-3"><button>Save the plan</button><span class="small muted">Start, Mark done and Skip save the dates you changed too.</span></p></form>`
+  : html`<table class="plan"><tr><th>Stage</th><th>Status</th><th>Planned</th><th>Actual</th><th>Tasks done</th><th>Notes</th></tr>
+${rows.map((r) => html`<tr><td><span class="font-mono text-[12px] text-muted">${String(r.sort_order).padStart(2, '0')}</span> <b class="font-medium">${r.name}</b></td><td>${STAGE_PILL(r.status)}</td>
+<td class="small whitespace-nowrap">${r.planned_start ? fmtDate(r.planned_start) : '—'}${r.planned_end ? ` → ${fmtDate(r.planned_end)}` : ''}</td>
+<td class="small whitespace-nowrap">${r.actual_start ? fmtDate(r.actual_start) : '—'}${r.actual_end ? ` → ${fmtDate(r.actual_end)}` : ''}</td>
+<td class="small">${r.tasks ? `${r.tasks_done} of ${r.tasks}` : html`<span class="muted">none</span>`}</td><td class="small">${r.notes}</td></tr>`)}</table>`}`;
     return c.html(page(`Stages ${p.code}`, 'projects', body));
   });
 
@@ -114,7 +128,8 @@ ${(['planned_start', 'planned_end', 'actual_start', 'actual_end'] as const).map(
 
     const plan = stages.map((s) => {
       const get = (k: string) => str(f, `s${s.id}_${k}`);
-      const status = get('status') ?? 'not_started';
+      const moved = /^(\d+):(\w+)$/.exec(str(f, 'move') ?? '');
+      const status = moved && Number(moved[1]) === Number(s.id) && STATUSES.some(([v]) => v === moved[2]) ? moved[2] : get('status') ?? 'not_started';
       const row = { stage: s, status, planned_start: get('planned_start'), planned_end: get('planned_end'),
         actual_start: get('actual_start'), actual_end: get('actual_end'), notes: get('notes') };
       if ((status === 'in_progress' || status === 'done') && !row.actual_start) row.actual_start = row.actual_end && row.actual_end < now ? row.actual_end : now;

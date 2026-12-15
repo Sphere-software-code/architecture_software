@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { html, raw } from 'hono/html';
+import { accessOf, canEdit, current, type Tab } from './access.ts';
+import { icon } from './icons.ts';
 
 type Html = ReturnType<typeof html>;
 export type { Html };
@@ -20,64 +22,117 @@ addEventListener('hashchange',()=>{if(location.hash==='#add')open()});
 for(const b of document.querySelectorAll('[data-add]'))b.addEventListener('click',open);
 document.addEventListener('click',e=>{for(const m of document.querySelectorAll('details[data-menu][open]'))if(!m.contains(e.target))m.open=false});}`;
 
-const ICONS: Record<string, string> = { projects: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2h7.8A2.5 2.5 0 0 1 21 9.5v8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>', vendors: '<path d="M4 10v10h16V10"/><path d="M3 4h18l-1.5 6h-15z"/><path d="M9.5 20v-5.5h5V20"/>' };
-const icon = (k: string) => raw(`<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`);
-const LOGO = raw('<svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9.5 20v-6h5v6"/></svg>');
+const NAV: [string, string, string][] = [['/today', 'Today', 'today'], ['/projects', 'Projects', 'projects'], ['/people', 'People', 'people'], ['/vendors', 'Vendors', 'vendors']];
 
+/** Every signed-in page: the menu down the left side (a bar along the top on a phone), the page beside it. */
 export function page(title: string, active: string, body: Html | string): Html {
-  const nav = [['/projects', 'Projects', 'projects'], ['/people', 'People', 'people'], ['/vendors', 'Vendors', 'vendors']];
+  const c = current();
+  const nav = NAV.filter(([, , key]) => key !== 'people' || (c ? c.access.people !== 'none' : true));
+  const today = c?.counts?.today ?? 0;
   return html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Architecture software</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
-<body class="min-h-screen font-sans md:flex md:bg-[linear-gradient(to_right,var(--color-stone-900)_13rem,var(--color-stone-100)_13rem)]">
-<aside class="sticky top-0 z-40 flex items-center gap-1 bg-stone-900 px-3 py-2 md:h-screen md:w-52 md:shrink-0 md:flex-col md:items-stretch md:gap-0.5 md:px-3 md:py-4">
-<a href="/projects" class="mr-2 flex items-center gap-2 px-1 font-semibold leading-tight text-white hover:no-underline md:mr-0 md:mb-5">
-<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600">${LOGO}</span><span class="hidden text-[13px] md:inline">Architecture<br>software</span></a>
-${nav.map(([href, label, key]) => html`<a href="${href}" ${key === active ? raw('aria-current="page"') : ''} class="${key === active ? 'bg-stone-800 text-white md:shadow-[inset_3px_0_0_var(--color-brand-500)]' : 'text-stone-400 hover:bg-stone-800/60 hover:text-white'} flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium hover:no-underline">${icon(key)}${label}</a>`)}
-<span class="mt-auto hidden px-1 text-xs text-stone-500 md:block">Studio only · private</span>
+<body class="min-h-screen font-sans lg:flex lg:items-start">
+<aside class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:h-dvh lg:w-[252px] lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-0 lg:border-r lg:border-b-0 lg:p-0">
+<a href="/today" class="flex min-w-0 shrink-0 items-center gap-3 text-fg no-underline lg:px-5 lg:pt-[18px] lg:pb-4">
+<span aria-hidden="true" class="display grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-[13px] text-on-accent">AS</span>
+<span class="hidden min-w-0 flex-col items-start gap-1 lg:flex"><span class="display text-[17px]">Architecture software</span><span class="tag">Studio only</span></span></a>
+<nav aria-label="Menu" class="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] lg:flex-none lg:flex-col lg:px-3 lg:pb-3">
+${nav.map(([href, label, key]) => {
+    const on = key === active;
+    return html`<a href="${href}" ${on ? raw('aria-current="page"') : ''} class="${on ? 'bg-accent-soft font-semibold text-accent shadow-[inset_0_0_0_1.5px_var(--accent)]' : 'text-fg hover:bg-fill'} flex min-h-10 shrink-0 items-center gap-3 rounded-md px-3 text-[15px] no-underline lg:min-h-11">
+${icon(key, 19, on, on ? '' : 'text-muted')}<span class="${key === 'today' ? '' : 'max-sm:hidden'} truncate lg:flex-1">${label}</span>
+${key === 'today' && today ? html`<span class="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-none font-semibold text-on-accent tabular-nums">${today}<span class="sr-only"> to act on</span></span>` : ''}</a>`;
+  })}</nav>
+${c ? html`<div class="flex shrink-0 items-center gap-2 lg:mt-auto lg:border-t lg:border-line lg:p-3">
+<a href="/signin" title="Switch to someone else" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 text-fg no-underline hover:bg-fill">
+${avatar(c.me.full_name, 'sm')}<span class="hidden min-w-0 flex-1 lg:block"><span class="block truncate text-sm font-medium">${c.me.full_name}</span>
+<span class="block truncate text-[13px] text-muted">${c.access.label}</span></span><span class="hidden text-muted lg:inline">${icon('switch', 16)}</span></a></div>` : ''}
 </aside>
-<main class="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-5"><div class="mx-auto max-w-[1300px]">${body}</div></main>
+<main class="@container min-w-0 flex-1 px-4 py-6 lg:px-8 lg:py-8" ${c?.readOnly ? raw('data-ro') : ''}><div class="mx-auto max-w-[1180px]">${body}</div></main>
 <script>${raw(UI_JS)}</script></body></html>`;
 }
 
+/** A page with no menu: the sign-in screen. */
+export function bare(title: string, body: Html | string): Html {
+  return html`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} · Architecture software</title><link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
+<body class="min-h-screen font-sans"><main class="mx-auto max-w-[880px] px-4 py-10">${body}</main></body></html>`;
+}
+
+/** Initials on a soft round chip. */
+export const avatar = (name: string, size: 'sm' | 'md' = 'md') =>
+  html`<span aria-hidden="true" class="${size === 'sm' ? 'size-8 text-[11px]' : 'size-10 text-[13px]'} grid shrink-0 place-items-center rounded-full bg-accent-soft font-semibold text-accent">${initials(name)}</span>`;
+
+/** A section label: "READY TO START · 4". */
+export const label = (text: string, n?: number | string | null) => html`<div class="label-mono mb-2.5">${text}${n != null ? ` · ${n}` : ''}</div>`;
+
 /** A primary button that opens the page's add form, and the form itself in a pop-up. */
-export const addButton = (label: string) => html`<button type="button" data-add>+ ${label}</button>`;
+export const addButton = (label: string) => html`<button type="button" data-add>${icon('plus', 16)}${label}</button>`;
 export function addDialog(title: string, content: Html | string, open = false): Html {
   return html`<dialog id="add" class="dlg" aria-label="${title}" ${open ? raw('data-open') : ''}>
-<div class="dlg-head"><b class="text-base">${title}</b><form method="dialog"><button class="light" type="submit">Close</button></form></div>
+<div class="dlg-head"><b class="display text-[19px]">${title}</b><form method="dialog"><button class="light" type="submit">Close</button></form></div>
 <div class="dlg-body">${content}</div></dialog>`;
 }
 
 /** A row under the tabs: a short line on the left, buttons on the right. */
-export const toolbar = (left: Html | string, right?: Html | string) => html`<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2"><div class="min-w-0 flex-1 text-[13px] text-stone-500">${left}</div>${right ?? ''}</div>`;
+export const toolbar = (left: Html | string, right?: Html | string) => html`<div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2"><div class="min-w-0 flex-1 text-[14px] text-muted">${left}</div>${right ?? ''}</div>`;
 
 /** Two-letter initials for a person's avatar. */
 export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 /** Project name and the menu of its sections, shown at the top of every project screen. */
-const TABS: [string, string][] = [['', 'Overview'], ['team', 'Team'], ['stages', 'Stages'], ['visits', 'Site visits'], ['rooms', 'Rooms'],
-  ['problems', 'Problems'], ['tasks', 'Tasks'], ['vendors', 'Vendors'], ['drawings', 'Drawings']];
+/** The project's parts, in the order the user asked for (12-15). Each role sees the ones it has, in this order. */
+const TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['team', 'Team', 'team'], ['stages', 'Stages', 'stages'], ['visits', 'Site visits', 'visits'],
+  ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'], ['tasks', 'Tasks', 'tasks'], ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings']];
 const TAB_JS = `{const nav=document.currentScript.previousElementSibling,path=location.pathname;let best=null,len=-1;
 for(const a of nav.querySelectorAll('a')){const h=a.getAttribute('href'),m=a.dataset.also;
 const hit=a.dataset.tab===''?path===h:(path===h||path.startsWith(h+'/')||(m&&path.startsWith(m)));
 if(hit&&h.length>len){best=a;len=h.length}}if(best){best.classList.add('on');best.setAttribute('aria-current','page')}}`;
 
+/** Days from today to a date (negative when past). */
+const daysTo = (d: Date | string) => Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+export const inDays = (d: Date | string) => { const n = daysTo(d); return n === 0 ? 'today' : n > 0 ? `in ${n} day${n === 1 ? '' : 's'}` : `${-n} day${n === -1 ? '' : 's'} ago`; };
+
+/** One segment per stage: done, the one under way (half filled), skipped, still to come. */
+export const segments = (marks: string | null | undefined, cls = '') => html`<div class="segs ${cls}" aria-hidden="true">${(marks ?? '').split(',').filter(Boolean)
+  .map((m) => html`<span class="${m === 'done' ? 'done' : m === 'in_progress' ? 'now' : m === 'skipped' ? 'skipped' : ''}"></span>`)}</div>`;
+
+/** The stage a project is in, as "02 Site survey", from findProject's stage columns. */
+export const stageLine = (p: Record<string, any>) => p.stage_now
+  ? html`<span class="font-mono text-[12px] text-muted">${String(p.stage_now_no).padStart(2, '0')}</span> <span class="font-medium">${p.stage_now}</span>`
+  : html`<span class="text-muted">${Number(p.stages_done) ? `${p.stages_done} of ${p.stages_total} stages done` : 'No stage started'}</span>`;
+
+/** The top of every project page: back link, name, client and site, stage progress, then the sections bar. */
 export function projectBar(p: Record<string, any>, extra?: Html | string): Html {
   const base = `/projects/${encodeURIComponent(p.code)}`;
-  const adds: [string, string, string][] = [
-    ['tasks#add', 'Task', 'a step in the order of work'], ['visits#add', 'Site visit', 'then record rooms, sizes, problems'],
-    ['drawings#add', 'Drawing', 'with its first revision'], ['team#add', 'Team member', 'someone from the studio'],
+  const c = current();
+  const a = c?.access ?? accessOf('principal');
+  const adds: [string, string, string, boolean][] = [
+    ['tasks#add', 'Task', 'a step in the order of work', canEdit('tasks-add')], ['visits#add', 'Site visit', 'then record rooms, sizes, problems', canEdit('visits')],
+    ['drawings#add', 'Drawing', 'with its first revision', canEdit('drawings')], ['team#add', 'Team member', 'someone from the studio', canEdit('team')],
   ];
-  return html`<div class="pbar mb-4"><div class="flex flex-wrap items-center gap-x-2 gap-y-2">
-<a href="/projects" class="text-[13px] text-stone-500 hover:text-brand-700">Projects</a><span class="text-stone-300">/</span>
-<a href="${base}" class="text-lg font-semibold text-stone-900 hover:no-underline">${p.name}</a><span class="code">${p.code}</span>
-<details class="relative ml-auto" data-menu><summary class="btn list-none [&::-webkit-details-marker]:hidden">+ Add</summary>
-<div class="menu">${adds.map(([href, label, note]) => html`<a href="${base}/${href}">${label}<small>${note}</small></a>`)}</div></details></div>
-<nav class="ptabs mt-2" aria-label="Project sections">${TABS.map(([k, l]) => html`<a href="${k ? `${base}/${k}` : base}" data-tab="${k}"
- ${k === 'rooms' ? raw(`data-also="${base}/measurements"`) : ''}>${l}</a>`)}</nav><script>${raw(TAB_JS)}</script></div>
+  const can = adds.filter(([, , , ok]) => ok);
+  const tabs = TABS.filter(([k]) => a.tabs.includes(k));
+  const counts: Record<string, number> = { tasks: Number(p.ready_tasks ?? 0), problems: Number(p.open_problems ?? 0) };
+  const facts = [p.project_type, p.carpet_area_sqft ? `${Number(p.carpet_area_sqft).toLocaleString('en-IN')} sq ft` : '',
+    a.money && p.budget_amount ? `₹${Number(p.budget_amount).toLocaleString('en-IN')}` : ''].filter(Boolean);
+  return html`<div class="pbar mb-6">
+<a href="/projects" class="inline-flex items-center gap-1.5 text-[14px] text-muted no-underline hover:text-fg">${icon('back', 16)}All projects</a>
+<div class="mt-3 flex items-start justify-between gap-3"><div class="min-w-0"><div class="display text-[30px] lg:text-[34px]">${p.name}</div>
+<div class="mt-1.5 text-[15px]">${[p.client_name, [p.site_address, p.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || html`<span class="text-muted">No client or site yet</span>`}</div>
+${facts.length ? html`<div class="mt-0.5 text-[13px] text-muted">${facts.join(' · ')}</div>` : ''}</div>
+<div class="flex shrink-0 items-center gap-2"><span class="code">${p.code}</span>
+${can.length ? html`<details class="relative" data-menu><summary class="btn list-none [&::-webkit-details-marker]:hidden">${icon('plus', 16)}Add</summary>
+<div class="menu">${can.map(([href, label, note]) => html`<a href="${base}/${href}">${label}<small>${note}</small></a>`)}</div></details>` : ''}</div></div>
+<div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">${segments(p.stage_marks, 'w-[150px]')}${stageLine(p)}
+${p.target_handover_date ? html`<span class="text-muted">Handover ${fmtDate(p.target_handover_date)}, ${inDays(p.target_handover_date)}</span>` : ''}</div>
+<div class="mt-5 @container"><nav class="ptabs" aria-label="Project sections">
+${tabs.map(([k, l, ic]) => html`<a href="${k ? `${base}/${k}` : base}" data-tab="${k}" ${k === 'rooms' ? raw(`data-also="${base}/measurements"`) : ''}>
+${icon(ic, 20)}<span class="max-w-full truncate">${l}</span>${counts[k] ? html`<span class="count">${counts[k]}</span>` : ''}</a>`)}</nav><script>${raw(TAB_JS)}</script></div></div>
 ${extra ? html`<p class="small crumb">${extra}</p>` : ''}`;
 }
 
@@ -93,13 +148,18 @@ export function input(name: string, label: string, value: Val, opts: { type?: st
  placeholder="${opts.placeholder ?? ''}" ${opts.step ? raw(`step="${opts.step}"`) : ''}></label>`;
 }
 
-export function select(name: string, label: string, options: (string | [string, string])[], value: Val, opts: { blank?: string; required?: boolean } = {}): Html {
-  const opt = (o: string | [string, string]) => {
-    const [val, text] = Array.isArray(o) ? o : [o, o.replaceAll('_', ' ')];
-    return html`<option value="${val}" ${val === v(value) ? raw('selected') : ''}>${text}</option>`;
-  };
-  return html`<label><span class="lbl">${label}${opts.required ? html` <span class="req">*</span>` : ''}</span><select name="${name}">
-${opts.blank !== undefined ? html`<option value="">${opts.blank}</option>` : ''}${options.map(opt)}</select></label>`;
+export function select(name: string, label: string, options: (string | [string, string])[], value: Val, opts: { blank?: string; required?: boolean; dropdown?: boolean } = {}): Html {
+  const list: [string, string][] = options.map((o) => (Array.isArray(o) ? o : [o, o.replaceAll('_', ' ')]));
+  if (opts.blank !== undefined) list.unshift(['', opts.blank]);
+  const star = opts.required ? html` <span class="req">*</span>` : '';
+  // Five choices or fewer: buttons to tap, all in view. More: a dropdown.
+  if (list.length <= 5 && !opts.dropdown) {
+    const chosen = list.some(([val]) => val === v(value)) ? v(value) : list[0]?.[0];
+    return html`<div class="choice" role="radiogroup" aria-label="${label}"><span>${label}${star}</span><div>${list.map(([val, text]) => html`<label>
+<input type="radio" name="${name}" value="${val}" ${val === chosen ? raw('checked') : ''}>${text}</label>`)}</div></div>`;
+  }
+  return html`<label><span class="lbl">${label}${star}</span><select name="${name}">
+${list.map(([val, text]) => html`<option value="${val}" ${val === v(value) ? raw('selected') : ''}>${text}</option>`)}</select></label>`;
 }
 
 export function textarea(name: string, label: string, value: Val): Html {

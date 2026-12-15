@@ -76,7 +76,7 @@ ${textarea('notes', 'Notes', f.notes)}`;
         FROM vendor v
        WHERE $1::text IS NULL OR EXISTS (SELECT 1 FROM vendor_trade vt JOIN trade t ON t.id = vt.trade_id WHERE vt.vendor_id = v.id AND t.code = $1)
        ORDER BY v.is_active DESC, v.name`, [only || null])).rows as Row[];
-    const body = html`<div class="head"><div><h1>Vendors</h1><p class="mt-0.5 mb-0 text-[13px] text-stone-500">Contractors and suppliers, set up for the trades they work in</p></div>${addButton('Add a vendor')}</div>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+    const body = html`<div class="head"><div><h1>Vendors</h1><p class="mt-0.5 mb-0 text-[13px] text-muted">Contractors and suppliers, set up for the trades they work in</p></div>${addButton('Add a vendor')}</div>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 <form method="get" style="display:flex;gap:8px;max-width:420px;margin-bottom:12px">
 <select name="trade"><option value="">All trades</option>${tr.map((t) => html`<option value="${t.code}" ${t.code === only ? 'selected' : ''}>${t.name}</option>`)}</select><button class="btn light">Show</button></form>
 ${rows.length ? html`<table><tr><th>Vendor</th><th>Trades</th><th>City</th><th>Contact</th><th>Open tasks</th></tr>
@@ -84,7 +84,7 @@ ${rows.map((v) => html`<tr class="${v.is_active ? '' : 'muted'}"><td><a href="/v
 <td class="small">${v.trades ?? html`<span class="muted">no trades yet</span>`}</td><td>${v.city ?? ''}</td>
 <td class="small">${[v.contact_person, v.phone, v.whatsapp && v.whatsapp !== v.phone ? `WhatsApp ${v.whatsapp}` : null].filter(Boolean).join(' · ')}</td><td>${v.open_tasks}</td></tr>`)}</table>`
   : html`<p class="muted">${only ? 'No vendors for that trade.' : 'No vendors yet. Add them below, or with the vendors sheet of the Excel template on a site visit.'}</p>`}
-<p class="mt-3 text-xs text-stone-500">A vendor can only be put on a task whose trade they are set up for, and as designer, supplier, installer or maintainer in it.</p>
+<p class="mt-3 text-xs text-muted">A vendor can only be put on a task whose trade they are set up for, and as designer, supplier, installer or maintainer in it.</p>
 ${addDialog('Add a vendor', html`<form method="post" action="/vendors" class="grid">${vendorFields({}, false)}
 ${select('trade_id', 'First trade', tr.map((t) => [String(t.id), t.name] as [string, string]), null, { blank: '(add trades later)' })}
 <div><span class="small">In that trade they</span>${doesBoxes()}</div><div><button>Add vendor</button></div></form>`, !rows.length && !only)}`;
@@ -228,33 +228,33 @@ export function addProjectVendorRoutes(app: Hono, pool: pg.Pool): void {
     const show = ['need', 'has', 'all'].includes(asked) ? asked : need ? 'need' : 'all';
     const tasks = show === 'need' ? all.filter(needsOne) : show === 'has' ? all.filter((t) => t.vendors) : all;
     const filter = (key: string, label: string, n: number) => html`<a href="${url}?show=${key}"
- class="${key === show ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'} rounded-full border px-3 py-1 text-[13px] font-medium hover:no-underline">${label} <span class="opacity-60">${n}</span></a>`;
-    const ROLE_CHIP: Record<string, string> = { doer: 'bg-brand-50 text-brand-800', checker: 'bg-sky-50 text-sky-800', approver: 'bg-violet-50 text-violet-800' };
+ class="${key === show ? 'border-fg bg-fg text-white' : 'border-line bg-white text-fg hover:border-fg'} rounded-full border px-3 py-1 text-[13px] font-medium hover:no-underline">${label} <span class="opacity-60">${n}</span></a>`;
+    const ROLE_CHIP: Record<string, string> = { doer: 'bg-accent-soft text-accent', checker: 'bg-sky-50 text-sky-800', approver: 'bg-violet-50 text-violet-800' };
 
     const form = html`<form method="post" action="${url}" class="flex flex-col gap-3">
 <label><span class="lbl">Task</span><select name="task_no" required>${all.map((t) => html`<option value="${t.task_no}" data-trade="${t.trade_id ?? ''}" data-trade-name="${t.trade ?? ''}">#${t.task_no} ${t.name}${t.trade ? ` · ${t.trade}` : ''}</option>`)}</select></label>
 <label><span class="lbl">Vendor</span><select name="vendor_id" required><option value="">Pick a vendor</option>${vendors.map((v) => html`<option value="${v.id}" data-trades="${v.trades}">${v.name}${v.city ? ` (${v.city})` : ''}</option>`)}</select>
-<span class="text-xs font-normal text-stone-500" data-hint>Only vendors set up for the task's trade are listed.</span></label>
+<span class="text-xs font-normal text-muted" data-hint>Only vendors set up for the task's trade are listed.</span></label>
 <p class="err m-0" data-none hidden>No vendor is set up for <b></b> yet. Set one up on the <a href="/vendors">Vendors</a> page first.</p>
-<fieldset class="m-0 border-0 p-0"><legend class="mb-1 text-[13px] font-medium text-stone-700">What they do on it</legend>
-<div class="flex flex-wrap gap-2">${(['doer', 'checker', 'approver'] as const).map((r, i) => html`<label class="cursor-pointer flex-row items-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-2 font-medium has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50">
+<fieldset class="m-0 border-0 p-0"><legend class="mb-1 text-[13px] font-medium text-fg">What they do on it</legend>
+<div class="flex flex-wrap gap-2">${(['doer', 'checker', 'approver'] as const).map((r, i) => html`<label class="cursor-pointer flex-row items-center gap-2 rounded-md border border-line-strong bg-white px-3 py-2 font-medium has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
 <input type="radio" name="role" value="${r}" ${i === 0 ? 'checked' : ''}>${ROLE_TEXT[r]}</label>`)}</div></fieldset>
 <div><button>Put on the task</button></div></form>`;
 
     const body = html`${projectBar(p)}
 <h1>Vendors on tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-${all.length ? html`${toolbar(html`<b class="text-stone-900">${withVendor}</b> of ${all.length} tasks have a vendor${need ? html` · <b class="text-amber-700">${need}</b> unfinished still need one` : ''}`, addButton('Put a vendor on a task'))}
+${all.length ? html`${toolbar(html`<b class="text-fg">${withVendor}</b> of ${all.length} tasks have a vendor${need ? html` · <b class="text-wait">${need}</b> unfinished still need one` : ''}`, addButton('Put a vendor on a task'))}
 <div class="mb-3 flex flex-wrap gap-1.5">${filter('need', 'Need a vendor', need)}${filter('has', 'Have a vendor', withVendor)}${filter('all', 'All tasks', all.length)}</div>
 ${tasks.length ? html`<table><tr><th class="w-12">#</th><th>Task</th><th>Trade</th><th>Vendors on it</th><th></th></tr>
-${tasks.map((t) => html`<tr><td class="text-stone-400">${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a> <span class="text-xs text-stone-500">${t.status.replaceAll('_', ' ')}</span></td>
-<td class="text-[13px]">${t.trade ?? html`<span class="text-stone-400">no trade</span>`}</td>
-<td><div class="flex flex-wrap gap-1.5">${(t.vendors as Row[] | null ?? []).map((v) => html`<span class="${ROLE_CHIP[v.role] ?? 'bg-stone-100'} inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-semibold">
+${tasks.map((t) => html`<tr><td class="text-muted">${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a> <span class="text-xs text-muted">${t.status.replaceAll('_', ' ')}</span></td>
+<td class="text-[13px]">${t.trade ?? html`<span class="text-muted">no trade</span>`}</td>
+<td><div class="flex flex-wrap gap-1.5">${(t.vendors as Row[] | null ?? []).map((v) => html`<span class="${ROLE_CHIP[v.role] ?? 'bg-fill'} inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-semibold">
 <a href="/vendors/${v.vendor_id}" class="text-inherit">${v.name}</a><span class="font-normal opacity-75">${ROLE_TEXT[v.role]}</span>
 <form method="post" action="${base(p)}/tasks/${t.task_no}/vendors/${v.id}/remove" class="inline"><input type="hidden" name="back" value="${url}?show=${show}">
 <button class="grid size-5 min-h-0 place-items-center rounded-full border-0 bg-transparent p-0 text-sm leading-none text-current shadow-none hover:bg-black/10" title="Take ${v.name} off this task" aria-label="Take ${v.name} off this task">×</button></form></span>`)}
-${t.vendors ? '' : html`<span class="text-[13px] ${needsOne(t) ? 'text-amber-700' : 'text-stone-400'}">${needsOne(t) ? 'needs a vendor' : 'none'}</span>`}</div></td>
+${t.vendors ? '' : html`<span class="text-[13px] ${needsOne(t) ? 'text-wait' : 'text-muted'}">${needsOne(t) ? 'needs a vendor' : 'none'}</span>`}</div></td>
 <td class="text-right"><button type="button" class="light" data-task="${t.task_no}">+ Vendor</button></td></tr>`)}</table>`
-  : html`<p class="text-stone-500">${show === 'need' ? 'Every unfinished task with a trade has a vendor.' : 'No task has a vendor yet.'}</p>`}`
+  : html`<p class="text-muted">${show === 'need' ? 'Every unfinished task with a trade has a vendor.' : 'No task has a vendor yet.'}</p>`}`
   : html`<p class="muted">No tasks yet: add them on the <a href="${base(p)}/tasks">Tasks</a> page first.</p>`}
 <details class="box small mt-4"><summary>Rules the database keeps</summary><ul>
 <li>A vendor can only be put on a task whose trade they are set up for (on the <a href="/vendors">Vendors</a> page).</li>

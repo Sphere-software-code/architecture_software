@@ -5,9 +5,20 @@ export type Row = Record<string, any>;
 export type Form = Record<string, string>;
 export const str = (f: Form, k: string) => (f[k] ?? '').trim() || null;
 
+/** Stage progress and counts shown on every project page (the header and the projects list). Needs alias p. */
+export const PROJECT_EXTRAS = `
+  (SELECT st.name FROM project_stage ps JOIN stage st ON st.id = ps.stage_id WHERE ps.project_id = p.id AND ps.status = 'in_progress' ORDER BY st.sort_order LIMIT 1) AS stage_now,
+  (SELECT st.sort_order FROM project_stage ps JOIN stage st ON st.id = ps.stage_id WHERE ps.project_id = p.id AND ps.status = 'in_progress' ORDER BY st.sort_order LIMIT 1) AS stage_now_no,
+  (SELECT count(*) FROM project_stage ps WHERE ps.project_id = p.id AND ps.status IN ('done','skipped')) AS stages_done,
+  (SELECT count(*) FROM stage) AS stages_total,
+  (SELECT string_agg(coalesce(ps.status, 'not_started'), ',' ORDER BY st.sort_order) FROM stage st
+     LEFT JOIN project_stage ps ON ps.stage_id = st.id AND ps.project_id = p.id) AS stage_marks,
+  (SELECT count(*) FROM task_board b WHERE b.project_id = p.id AND b.ready_to_start) AS ready_tasks,
+  (SELECT count(*) FROM observation o WHERE o.project_id = p.id AND o.status IN ('open','in_progress')) AS open_problems`;
+
 export async function findProject(pool: pg.Pool, code: string): Promise<Row | undefined> {
   const r = await pool.query(
-    `SELECT p.*, c.name AS client_name FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE lower(p.code) = lower($1)`, [code]);
+    `SELECT p.*, c.name AS client_name, ${PROJECT_EXTRAS} FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE lower(p.code) = lower($1)`, [code]);
   return r.rows[0];
 }
 

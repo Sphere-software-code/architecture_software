@@ -29,6 +29,12 @@ ${ms.map((m) => html`<tr>${withRoom ? html`<td>${m.room ?? ''}</td>` : ''}<td>${
 <td><a href="${base(p)}/visits/${m.site_visit_id}">${fmtDate(m.visit_date)}</a></td><td class="small">${m.notes ?? ''}</td></tr>`)}</table>`;
   }
 
+  const PROBLEM_TONE: Record<string, string> = { open: 'tone-late', in_progress: 'tone-info', resolved: 'tone-ok', wont_fix: 'tone-plain' };
+  const PROBLEM_MOVES: Record<string, [string, string][]> = {
+    open: [['in_progress', 'Being fixed'], ['resolved', 'Resolved']], in_progress: [['resolved', 'Resolved']],
+    resolved: [['open', 'Reopen']], wont_fix: [['open', 'Reopen']],
+  };
+
   async function problemTable(obs: Row[], p: Row, withRoom: boolean, back: string): Promise<Html> {
     if (!obs.length) return html`<p class="muted">None.</p>`;
     const statuses = allowed(await vocabOf(pool), 'observation.status');
@@ -36,13 +42,14 @@ ${ms.map((m) => html`<tr>${withRoom ? html`<td>${m.room ?? ''}</td>` : ''}<td>${
 ${obs.map((o) => html`<tr>${withRoom ? html`<td>${o.room ?? 'whole site'}</td>` : ''}<td><span class="sev ${o.severity}">${o.severity}</span></td><td>${words(o.category)}</td>
 <td>${o.description}</td><td>${o.location_detail ?? ''}</td><td>${o.action_needed ?? ''}</td>
 <td><a href="${base(p)}/visits/${o.site_visit_id}">${fmtDate(o.visit_date)}</a></td>
-<td><form method="post" action="${base(p)}/problems/${o.id}/status" style="display:flex;gap:6px"><input type="hidden" name="back" value="${back}">
-<select name="status">${statuses.map((s) => html`<option value="${s}" ${s === o.status ? 'selected' : ''}>${words(s)}</option>`)}</select>
-<button class="btn light">Set</button></form></td></tr>`)}</table>`;
+<td><div class="flex flex-wrap items-center gap-1.5"><span class="pill ${PROBLEM_TONE[o.status] ?? 'tone-plain'}">${words(o.status)}</span>
+${(PROBLEM_MOVES[o.status] ?? []).filter(([to]) => statuses.includes(to)).map(([to, text]) => html`<form method="post" action="${base(p)}/problems/${o.id}/status" class="m-0 inline">
+<input type="hidden" name="back" value="${back}"><input type="hidden" name="status" value="${to}"><button class="light min-h-8 px-2.5 text-[12.5px]">${text}</button></form>`)}</div></td></tr>`)}</table>`;
   }
 
-  const SEV_CSS = html`<style>.sev{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2)}
-.sev.critical{background:#b42318;color:#fff}.sev.high{background:#fef3f2;color:#b42318}.sev.medium{background:#fffbeb;color:#92400e}.sev.low{background:#f0fdf4;color:#15803d}</style>`;
+  const SEV_CSS = html`<style>.sev{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--muted)}
+.sev::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.sev.critical{background:var(--late);color:#fff}.sev.high{background:var(--late-soft);color:var(--late)}.sev.medium{background:var(--wait-soft);color:var(--wait)}.sev.low{background:var(--fill);color:var(--muted)}</style>`;
 
   const measurementsSql = (where: string) => `
     SELECT m.*, s.name AS room, v.visit_date FROM measurement m JOIN site_visit v ON v.id = m.site_visit_id LEFT JOIN space s ON s.id = m.space_id

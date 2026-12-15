@@ -34,12 +34,12 @@ export function peopleRoutes(pool: pg.Pool): Hono {
   const values = (f: Form) => [str(f, 'full_name'), f.role || 'designer', str(f, 'email'), str(f, 'phone'), str(f, 'notes')];
 
   const ROLE_COLOR: Record<string, string> = {
-    principal: 'bg-violet-50 text-violet-700', project_lead: 'bg-brand-50 text-brand-700', designer: 'bg-sky-50 text-sky-700',
-    site_supervisor: 'bg-amber-50 text-amber-800', accounts: 'bg-stone-100 text-stone-600',
+    principal: 'bg-violet-50 text-violet-700', project_lead: 'bg-accent-soft text-accent', designer: 'bg-sky-50 text-sky-700',
+    site_supervisor: 'bg-wait-soft text-wait', accounts: 'bg-fill text-muted',
   };
   const AVATAR: Record<string, string> = {
-    principal: 'bg-violet-100 text-violet-800', project_lead: 'bg-brand-100 text-brand-800', designer: 'bg-sky-100 text-sky-800',
-    site_supervisor: 'bg-amber-100 text-amber-900', accounts: 'bg-stone-200 text-stone-700',
+    principal: 'bg-violet-100 text-violet-800', project_lead: 'bg-accent-soft text-accent', designer: 'bg-sky-100 text-sky-800',
+    site_supervisor: 'bg-amber-100 text-amber-900', accounts: 'bg-fill text-fg',
   };
 
   app.get('/', async (c) => {
@@ -52,25 +52,25 @@ export function peopleRoutes(pool: pg.Pool): Hono {
     const only = roleList.includes(c.req.query('role') ?? '') ? c.req.query('role')! : '';
     const rows = only ? all.filter((r) => r.role === only) : all;
     const filter = (role: string, label: string, count: number) => html`<a href="/people${role ? `?role=${role}` : ''}"
- class="${role === only ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'} rounded-full border px-3 py-1 text-[13px] font-medium hover:no-underline">${label} <span class="opacity-60">${count}</span></a>`;
-    const cardOf = (r: Row) => html`<div class="${r.is_active ? '' : 'opacity-60'} flex flex-col rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
-<div class="flex items-start gap-3"><span class="${AVATAR[r.role] ?? 'bg-stone-200'} grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold">${initials(r.full_name)}</span>
+ class="${role === only ? 'border-fg bg-fg text-white' : 'border-line bg-white text-fg hover:border-fg'} rounded-full border px-3 py-1 text-[13px] font-medium hover:no-underline">${label} <span class="opacity-60">${count}</span></a>`;
+    const cardOf = (r: Row) => html`<div class="${r.is_active ? '' : 'opacity-60'} flex flex-col rounded-xl border border-line bg-white p-4 shadow-xs">
+<div class="flex items-start gap-3"><span class="${AVATAR[r.role] ?? 'bg-fill'} grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold">${initials(r.full_name)}</span>
 <div class="min-w-0 flex-1"><div class="truncate text-[15px] font-semibold">${r.full_name}</div>
-<div class="mt-1 flex flex-wrap gap-1"><span class="${ROLE_COLOR[r.role] ?? 'bg-stone-100'} rounded-full px-2 py-0.5 text-[11px] font-semibold">${r.role.replaceAll('_', ' ')}</span>
+<div class="mt-1 flex flex-wrap gap-1"><span class="${ROLE_COLOR[r.role] ?? 'bg-fill'} rounded-full px-2 py-0.5 text-[11px] font-semibold">${r.role.replaceAll('_', ' ')}</span>
 ${r.is_active ? '' : html`<span class="tag">inactive</span>`}</div></div>
 <a class="btn light min-h-8 px-2.5 py-1 text-xs" href="/people/${r.id}">Edit</a></div>
-<div class="mt-3 space-y-0.5 text-[13px] text-stone-600">${r.email ? html`<div class="truncate"><a href="mailto:${r.email}" class="text-stone-700">${r.email}</a></div>` : ''}
-${r.phone ? html`<div>${r.phone}</div>` : ''}${!r.email && !r.phone ? html`<div class="text-stone-400">No contact details</div>` : ''}</div>
-<div class="mt-auto flex flex-wrap items-center gap-1.5 border-t border-stone-100 pt-3 text-xs text-stone-500" style="margin-top:12px">
+<div class="mt-3 space-y-0.5 text-[13px] text-muted">${r.email ? html`<div class="truncate"><a href="mailto:${r.email}" class="text-fg">${r.email}</a></div>` : ''}
+${r.phone ? html`<div>${r.phone}</div>` : ''}${!r.email && !r.phone ? html`<div class="text-muted">No contact details</div>` : ''}</div>
+<div class="mt-auto flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-xs text-muted" style="margin-top:12px">
 ${r.projects?.length ? r.projects.map((code: string) => html`<a href="/projects/${encodeURIComponent(code)}" class="code hover:no-underline">${code}</a>`) : html`<span>Not on a project</span>`}
 ${Number(r.open_tasks) ? html`<span class="ml-auto">${r.open_tasks} open task${Number(r.open_tasks) === 1 ? '' : 's'}</span>` : ''}</div></div>`;
-    const body = html`<div class="head"><div><h1>People</h1><p class="mt-0.5 mb-0 text-[13px] text-stone-500">Everyone at the studio who can be put on a project team</p></div>${addButton('Add a person')}</div>
+    const body = html`<div class="head"><div><h1>People</h1><p class="mt-0.5 mb-0 text-[13px] text-muted">Everyone at the studio who can be put on a project team</p></div>${addButton('Add a person')}</div>
 ${okBox(c.req.query('ok'))}
 ${all.length ? html`<div class="mb-3 flex flex-wrap gap-1.5">${filter('', 'All', all.length)}${roleList.filter((r) => all.some((x) => x.role === r)).map((r) => filter(r, r.replaceAll('_', ' '), all.filter((x) => x.role === r).length))}</div>
 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">${rows.map(cardOf)}</div>`
-  : html`<div class="rounded-xl border border-dashed border-stone-300 bg-white p-10 text-center"><p class="font-semibold">Nobody yet</p>
-<p class="text-stone-500">Add the studio's people, then put them on project teams.</p>${addButton('Add a person')}</div>`}
-<p class="mt-4 text-xs text-stone-500">${roleList.map((r, i) => html`${i ? ' · ' : ''}<b>${r.replaceAll('_', ' ')}</b>: ${ROLE_HELP[r] ?? ''}`)}</p>
+  : html`<div class="rounded-xl border border-dashed border-line-strong bg-white p-10 text-center"><p class="font-semibold">Nobody yet</p>
+<p class="text-muted">Add the studio's people, then put them on project teams.</p>${addButton('Add a person')}</div>`}
+<p class="mt-4 text-xs text-muted">${roleList.map((r, i) => html`${i ? ' · ' : ''}<b>${r.replaceAll('_', ' ')}</b>: ${ROLE_HELP[r] ?? ''}`)}</p>
 ${addDialog('Add a person', await personForm({}, '/people', 'Add person'), !all.length)}`;
     return c.html(page('People', 'people', body));
   });

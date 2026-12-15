@@ -6,6 +6,8 @@ import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
+import { canMoveTask } from './access.ts';
+import { nextButton, taskPill } from './moves.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
@@ -61,31 +63,33 @@ const column = (t: Row) =>
 const CSS = html`<style>
 .board{display:grid;grid-template-columns:repeat(5,minmax(178px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px}
 .board .col{max-height:64vh;overflow-y:auto}
-.col{background:#eceae6;border-radius:12px;padding:10px}
-.col h3{font-size:13px;font-weight:600;margin:2px 4px 10px;color:var(--ink2);display:flex;align-items:center;gap:7px}
-.col h3::before{content:"";width:8px;height:8px;border-radius:50%;background:#a8a29e;flex:none}
-.board .col:nth-child(1) h3::before{background:#d97706}.board .col:nth-child(2) h3::before{background:#2563eb}
-.board .col:nth-child(3) h3::before{background:#7c3aed}.board .col:nth-child(4) h3::before{background:#0d9488}
-.board .col:nth-child(5) h3::before{background:#16a34a}
-.tcard{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;color:inherit;text-decoration:none;
-box-shadow:0 1px 2px rgba(28,25,23,.06);font-size:14px;line-height:1.4;transition:box-shadow .15s,transform .15s}
-.tcard b{color:var(--muted);font-weight:600;margin-right:2px}
-.tcard:hover{box-shadow:var(--shadow-up);transform:translateY(-1px);border-color:var(--line2)}
-.tcard .meta{font-size:12px;color:var(--muted);margin-top:4px}
-.tcard .wait{display:inline-block;font-size:11.5px;font-weight:600;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:999px;padding:1px 8px;margin-top:6px}
+.col{background:var(--fill);border-radius:10px;padding:10px}
+.col h3{font-size:13px;font-weight:600;margin:2px 4px 10px;color:var(--fg);display:flex;align-items:center;gap:7px}
+.col h3::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--line-strong);flex:none}
+.board .col:nth-child(1) h3::before{background:var(--wait)}.board .col:nth-child(2) h3::before{background:var(--ok)}
+.board .col:nth-child(3) h3::before{background:#6F8BD6}.board .col:nth-child(4) h3::before{background:var(--accent)}
+.board .col:nth-child(5) h3::before{background:var(--muted)}
+.tcard{display:block;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;color:inherit;text-decoration:none;
+box-shadow:var(--shadow);font-size:14px;line-height:1.4;transition:box-shadow .15s,border-color .15s}
+.tcard b{color:var(--muted);font-family:var(--font-mono);font-size:12px;font-weight:500;margin-right:4px}
+.tcard:hover{box-shadow:var(--shadow-up);border-color:var(--line-strong)}
+.tcard .meta{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tcard .wait{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--wait);background:var(--wait-soft);border-radius:999px;padding:1px 8px;margin-top:6px}
+.tcard .wait::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
 .tcard[draggable]{cursor:grab}.tcard.dragging{opacity:.45}
 .col.over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--accent-soft)}
-.refuse{display:none;font-size:12px;color:var(--bad);margin:-4px 4px 8px}
+.refuse{display:none;font-size:12px;color:var(--late);margin:-4px 4px 8px}
 .drag-waiting .col[data-started] .refuse{display:block}
-.drag-waiting .col[data-started]{background:#fdecea}
-.cancel-zone{margin-top:12px;min-height:48px;border:1px dashed var(--line2);background:transparent}
+.drag-waiting .col[data-started]{background:var(--late-soft)}
+.cancel-zone{margin-top:12px;min-height:48px;border:1px dashed var(--line-strong);background:transparent}
 .cancel-zone h3::before{display:none}
-.prereq-pick{max-height:230px;overflow-y:auto;border:1px solid var(--line2);border-radius:8px;background:#fff;padding:8px 12px;columns:2 300px;margin-top:6px}
-.prereq-pick label{flex-direction:row;align-items:baseline;gap:8px;font-size:14px;font-weight:400;color:var(--ink);padding:3px 0;break-inside:avoid}
+.prereq-pick{max-height:230px;overflow-y:auto;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);padding:8px 12px;columns:2 300px;margin-top:6px}
+.prereq-pick label{flex-direction:row;align-items:baseline;gap:8px;font-size:14px;font-weight:400;color:var(--fg);padding:3px 0;break-inside:avoid}
 .prereq-pick input{width:auto}
-.st{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:#f5f5f4;color:var(--ink2);white-space:nowrap}
-.st.ready{background:#eff6ff;color:#1d4ed8}.st.waiting{background:#fffbeb;color:#92400e}.st.confirmed{background:#f5f3ff;color:#6d28d9}
-.st.in_progress{background:#f0fdfa;color:#0f766e}.st.done,.st.verified{background:#f0fdf4;color:#15803d}.st.cancelled{background:#f5f5f4;color:#78716c;text-decoration:line-through}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--muted);white-space:nowrap;vertical-align:middle}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.ready,.st.verified{background:var(--ok-soft);color:var(--ok)}.st.waiting{background:var(--wait-soft);color:var(--wait)}
+.st.confirmed,.st.in_progress{background:var(--accent-soft);color:var(--accent)}.st.cancelled{text-decoration:line-through}
 .moves{display:flex;flex-wrap:wrap;gap:6px}
 </style>`;
 
@@ -97,7 +101,7 @@ export function addTaskRoutes(app: Hono, pool: pg.Pool): void {
     const p = await findProject(pool, c.req.param('code')!);
     return p ? h(c, p) : c.notFound();
   };
-  const backTo = (p: Row, f: Form, fallback: string) => (f.back?.startsWith(base(p)) ? f.back : fallback);
+  const backTo = (p: Row, f: Form, fallback: string) => (f.back?.startsWith(base(p)) || f.back === '/today' ? f.back : fallback);
 
   const lists = async (projectId: number) => {
     const [stages, trades, rooms, team] = await Promise.all([
@@ -168,12 +172,12 @@ ${full ? textarea('notes', 'Notes', f.notes) : ''}`;
 <li>When a task's last prerequisite finishes, its owner gets a "can start" alert (no owner: the project leads).</li>
 <li>Owners and people on a task must be on the project team.</li></ul></details>`;
 
-    const card = (t: Row) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}" draggable="true" data-no="${t.task_no}"
+    const card = (t: Row) => html`<a class="tcard" href="${base(p)}/tasks/${t.task_no}" ${canMoveTask(t.owner_person_id) ? raw('draggable="true"') : ''} data-no="${t.task_no}"
  data-from="${DROP_STATUS[column(t)]}" data-waiting="${t.waiting_on ? '1' : ''}"><b>#${t.task_no}</b> ${t.name}
 <div class="meta">${[t.trade, t.room, t.owner].filter(Boolean).join(' · ')}${t.status === 'verified' ? ' · verified' : ''}</div>
 ${t.waiting_nos ? html`<div class="wait">waits on ${t.waiting_nos}</div>` : ''}</a>`;
     const boardHtml = html`<div data-board data-base="${base(p)}">
-<p class="small muted" style="margin:0 0 8px">Drag a card to another column to change its status, or click it to open the task.</p>
+<p class="small muted" style="margin:0 0 8px">${canMoveTask(null) ? 'Drag a card to another column to change its status, or click it to open the task.' : 'Drag your own tasks to another column to change their status; click any card to open it.'}</p>
 <div class="board">${COLUMNS.map(([k, title]) => html`<div class="col" data-drop="${DROP_STATUS[k]}" ${['confirmed', 'in_progress', 'done'].includes(k) ? raw('data-started') : ''}>
 <h3>${title} (${counts[k]})</h3><div class="refuse">still waiting: the database will refuse</div>
 ${tasks.filter((t) => column(t) === k).map(card)}</div>`)}</div>
@@ -182,12 +186,11 @@ ${tasks.filter((t) => column(t) === k).map(card)}</div>`)}</div>
 <form id="move-form" method="post" hidden><input name="status"><input name="back" value="${base(p)}/tasks"></form>
 <script>${raw(BOARD_JS)}</script></div>`;
 
-    const listHtml = html`<table><tr><th>#</th><th>Task</th><th>Stage</th><th>Trade</th><th>Owner</th><th>Waiting on</th><th>Planned</th><th>Status</th><th>Move to</th></tr>
-${tasks.map((t) => html`<tr><td>${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
-<td class="small">${t.stage ?? ''}</td><td class="small">${t.trade ?? ''}</td><td class="small">${t.owner ?? ''}</td><td class="small">${t.waiting_on ?? ''}</td>
-<td class="small">${t.planned_start ? fmtDate(t.planned_start) : ''}${t.planned_end ? html` → ${fmtDate(t.planned_end)}` : ''}</td><td>${pill(t)}</td>
-<td><form method="post" action="${base(p)}/tasks/${t.task_no}/status" style="display:flex;gap:6px"><input type="hidden" name="back" value="${url}">
-<select name="status">${STATUSES.map((s) => html`<option value="${s}" ${s === t.status ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`)}</select><button class="btn light">Set</button></form></td></tr>`)}</table>`;
+    const listHtml = html`<table><tr><th>#</th><th>Task</th><th>Stage</th><th>Trade</th><th>Owner</th><th>Planned</th><th>Status</th><th>Next step</th></tr>
+${tasks.map((t) => html`<tr class="${t.status === 'cancelled' ? 'opacity-60' : ''}"><td class="font-mono text-[13px] text-muted">${String(t.task_no).padStart(2, '0')}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
+<td class="small">${t.stage ?? ''}</td><td class="small">${t.trade ?? ''}</td><td class="small">${t.owner ?? ''}</td>
+<td class="small whitespace-nowrap">${t.planned_start ? fmtDate(t.planned_start) : ''}${t.planned_end ? html` → ${fmtDate(t.planned_end)}` : ''}</td>
+<td><div class="flex flex-wrap gap-1">${taskPill(t)}</div></td><td>${nextButton(base(p), t, url)}</td></tr>`)}</table>`;
 
     const addForm = addDialog('Add a task', html`<form method="post" action="${base(p)}/tasks" class="grid">${await taskFields(p.id, {}, false)}
 ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
@@ -196,9 +199,9 @@ ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on
 <div><button>Add task</button></div></form>`);
 
     const body = html`${CSS}${crumbs(p)}<h1>Tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-${tasks.length ? html`${toolbar(html`<span class="mr-2 inline-flex rounded-md border border-stone-300 bg-white p-0.5 align-middle">${(['board', 'list'] as const).map((v) => html`<a href="${base(p)}/tasks${v === 'list' ? '?view=list' : ''}"
- class="${view === v ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'} rounded px-2.5 py-1 text-[13px] font-semibold capitalize hover:no-underline">${v}</a>`)}</span>
-<b class="text-stone-900">${tasks.length}</b> tasks · <b class="text-stone-900">${counts.ready}</b> ready to start · <b class="text-stone-900">${counts.waiting}</b> waiting`, addButton('Add a task'))}
+${tasks.length ? html`${toolbar(html`<span class="mr-2 inline-flex rounded-md border border-line-strong bg-white p-0.5 align-middle">${(['board', 'list'] as const).map((v) => html`<a href="${base(p)}/tasks${v === 'list' ? '?view=list' : ''}"
+ class="${view === v ? 'bg-fg text-white' : 'text-muted hover:bg-fill'} rounded px-2.5 py-1 text-[13px] font-semibold capitalize hover:no-underline">${v}</a>`)}</span>
+<b class="text-fg">${tasks.length}</b> tasks · <b class="text-fg">${counts.ready}</b> ready to start · <b class="text-fg">${counts.waiting}</b> waiting`, addButton('Add a task'))}
 ${view === 'board' ? boardHtml : listHtml}` : toolbar('No tasks yet. Start from a template below, or add tasks one by one.', addButton('Add a task'))}
 ${addForm}
 <details class="box" ${tasks.length ? '' : 'open'}><summary>${tasks.length ? 'Add steps from a template' : 'Start from a template'}</summary>
@@ -280,9 +283,10 @@ ${rules}`;
 
     const body = html`${CSS}${crumbs(p, html`<a href="${base(p)}/tasks">Tasks</a> /`)}
 <h1>#${t.task_no} ${t.name} ${pill(t)}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-<div class="card"><b>Move to</b>
+${canMoveTask(t.owner_person_id) ? '' : html`<p class="small muted">Only the task's owner or the project lead can move it.</p>`}
+<div class="card" ${canMoveTask(t.owner_person_id) ? '' : raw('hidden')}><b>Move to</b>
 ${unfinished.length ? html`<p class="small" style="margin:4px 0 8px;color:var(--warn)">Waiting on ${unfinished.map((x) => `#${x.task_no}`).join(', ')}: the database will refuse confirmed, in progress, done and verified until ${unfinished.length > 1 ? 'those are' : 'that is'} finished or cancelled.</p>` : ''}
-<div class="moves" style="margin-top:6px">${STATUSES.filter((s) => s !== t.status).map((s) => html`<form method="post" action="${url}/status"><input type="hidden" name="status" value="${s}">
+<div class="moves" style="margin-top:6px">${STATUSES.filter((s) => s !== t.status).map((s) => html`<form method="post" action="${url}/status" data-keep><input type="hidden" name="status" value="${s}">
 <button class="btn light" title="${STATUS_HELP[s]}">${STATUS_TEXT[s]}</button></form>`)}</div>
 <p class="small muted" style="margin:8px 0 0">${STATUSES.map((s, i) => html`${i ? ' · ' : ''}<b>${STATUS_TEXT[s]}</b>: ${STATUS_HELP[s]}`)}</p></div>
 
