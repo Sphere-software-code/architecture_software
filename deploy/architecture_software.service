@@ -23,7 +23,8 @@ RestartSec=3
 TimeoutStopSec=15
 # Uploaded design files live here (/var/lib/architecture_software), kept across deploys.
 StateDirectory=architecture_software
-MemoryMax=512M
+# Room for a big DWG conversion (each converter is also capped at 2 GB of its own).
+MemoryMax=1536M
 
 NoNewPrivileges=yes
 ProtectSystem=strict

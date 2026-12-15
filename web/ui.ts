@@ -32,7 +32,7 @@ export function page(title: string, active: string, body: Html | string): Html {
   return html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Architecture software</title>
-<link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
 <body class="min-h-screen font-sans lg:flex lg:items-start">
 <aside class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:h-dvh lg:w-[252px] lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-0 lg:border-r lg:border-b-0 lg:p-0">

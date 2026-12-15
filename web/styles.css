@@ -186,6 +186,31 @@
   .ptabs .count.alert { @apply bg-late-soft text-late; }
   .ptabs a.on .count.alert { @apply bg-late text-white; }
 
+  /* Files: Register / Files switch on the Drawings tab, a grid of file cards, and the viewers. */
+  .subnav { @apply mb-5 inline-flex gap-1 rounded-lg border border-line bg-surface p-1; }
+  .subnav a { @apply rounded-md px-3 py-1.5 text-[14px] font-medium text-muted no-underline hover:text-fg; }
+  .subnav a[aria-current] { @apply bg-accent-soft text-accent; }
+  .subnav .count { @apply ml-1 rounded-full bg-fill px-1.5 font-mono text-[11px] text-muted; }
+  .files { @apply grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3; }
+  .file { @apply flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-2.5 text-fg no-underline hover:border-accent; }
+  .file .thumb { @apply mb-1 grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-fill; }
+  .file .thumb img { @apply size-full object-contain; }
+  .file .ext { @apply font-mono text-[15px] font-semibold text-muted uppercase; }
+  .file .name { @apply truncate text-[14.5px] font-medium; }
+  .file .meta { @apply truncate text-[12.5px] text-muted; }
+  .viewer { @apply relative h-[70vh] min-h-[360px] w-full overflow-hidden rounded-xl border border-line bg-white; }
+  .viewer canvas { @apply block; }
+  .viewer-msg { @apply absolute inset-0 m-0 grid place-items-center text-[14px] text-muted; }
+  .viewer-extra { @apply mt-3 flex flex-wrap items-start gap-3 text-[13px] text-muted; }
+  .viewer-extra details { @apply min-w-[240px] flex-1 rounded-lg border border-line bg-surface px-3 py-2; }
+  .viewer-extra summary { @apply cursor-pointer font-medium text-fg; }
+  .viewer-extra ul { @apply m-0 mt-2 pl-5; }
+  .layers { @apply mt-2 grid max-h-60 grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-3 gap-y-1 overflow-auto; }
+  .layers label { @apply flex items-center gap-2 font-normal; }
+  .layers input { @apply m-0 w-auto; }
+  .swatch { @apply inline-block size-3 shrink-0 rounded-sm border border-line; }
+  .preview-img { @apply block max-h-[75vh] w-auto max-w-full rounded-xl border border-line bg-white; }
+
   /* To-dos: a tick box per line; ticked lines go grey and struck through. */
   .todos { @apply m-0 mt-3 flex list-none flex-col p-0; }
   .todos li { @apply flex items-start gap-3 border-t border-line py-2.5 first:border-t-0; }
@@ -196,6 +221,19 @@
   .todos .tick:disabled { @apply cursor-not-allowed opacity-50 hover:border-line-strong; }
   .todos li.done .todo-text { @apply text-muted line-through; }
   .todo-text { @apply text-[15px] leading-snug; }
+  /* Today: your tasks, each with a tick box, your to-dos indented under it; finished today at the bottom. */
+  .mytasks { @apply m-0 list-none p-0; }
+  .mytasks > li { @apply border-t border-line py-3 first:border-t-0; }
+  .mytasks .tick, .todos .tick { min-height: 0; }
+  .mytasks > li > div > form .tick { @apply size-[24px] rounded-md; }
+  .mytasks .tick { @apply mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-md border-[1.5px] border-line-strong bg-surface p-0 text-[14px] leading-none font-bold text-on-accent shadow-none hover:border-accent; }
+  .mytasks .tick:disabled { @apply cursor-not-allowed opacity-45 hover:border-line-strong; }
+  .mytasks li.done .tick { @apply border-ok bg-ok; }
+  .mytasks li.done .todo-text { @apply line-through; }
+  .mytasks .todos.compact { @apply mt-2 mb-0; }
+  /* "Give to": a pill per team member; the one it's given to is filled. */
+  .give { @apply min-h-0 rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-fg shadow-none hover:border-accent hover:text-accent; }
+  .give.on { @apply border-accent bg-accent text-on-accent hover:text-on-accent; }
   .todo-bar { @apply inline-flex items-center gap-1.5 align-middle; }
   .todo-bar .track { @apply relative block h-1.5 w-14 overflow-hidden rounded-full bg-fill; }
   .todo-bar.w-40 .track { @apply w-40; }

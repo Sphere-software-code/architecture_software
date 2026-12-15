@@ -88,8 +88,9 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
     const access = accessOf(me.role);
     const projectIds = await visibleProjectIds(pool, me, access);
     const today = Number((await pool.query(`
-      SELECT count(*) FROM task t WHERE t.owner_person_id = $1 AND t.status NOT IN ('done','verified','cancelled')
-         AND ($2::bigint[] IS NULL OR t.project_id = ANY($2))`, [me.id, projectIds])).rows[0].count);
+      SELECT count(*) FROM task t WHERE t.status NOT IN ('done','verified','cancelled') AND ($2::bigint[] IS NULL OR t.project_id = ANY($2))
+         AND (t.owner_person_id = $1 OR EXISTS (SELECT 1 FROM task_todo td WHERE td.task_id = t.id AND td.done_at IS NULL AND td.person_id = $1))`,
+      [me.id, projectIds])).rows[0].count);
     const ctx = { me, access, projectIds, readOnly: true, counts: { today } };
 
     return requestCtx.run(ctx, async () => {

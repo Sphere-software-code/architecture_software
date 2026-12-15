@@ -110,3 +110,24 @@ test('names and to-dos have length limits', async () => {
     await expectError(c, 'INSERT INTO task_todo (project_id, task_id, text) VALUES ($1, $2, $3)', [s.projectId, s.a, 'x'.repeat(301)], /task_todo_text_check/);
   });
 });
+
+test('giving a task or to-dos alerts the person once; giving it to yourself alerts nobody', async () => {
+  await rolledBack(async (c) => {
+    const s = await setup(c, 'TD-8');
+    const made = await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM notification WHERE kind = 'assigned' AND person_id = $1`, [s.designer]);
+    assert.equal(made.n, 1, 'a task made with an owner alerts them');
+    await c.query('DELETE FROM notification WHERE project_id = $1', [s.projectId]);
+    await c.query(`SELECT set_config('app.person_id', $1, true)`, [String(s.lead)]);
+    await c.query('UPDATE task SET owner_person_id = $2 WHERE id = $1', [s.b, s.designer]);
+    await c.query('INSERT INTO task_todo (project_id, task_id, text, person_id) VALUES ($1, $2, $3, $4), ($1, $2, $5, $4)', [s.projectId, s.a, 'One', s.lead, 'Two']);
+    await c.query('INSERT INTO task_todo (project_id, task_id, text, person_id) VALUES ($1, $2, $3, $4), ($1, $2, $5, $4)', [s.projectId, s.b, 'Three', s.lead, 'Four']);
+    const alerts = (await c.query(`SELECT person_id, title FROM notification WHERE kind = 'assigned' AND project_id = $1 ORDER BY id`, [s.projectId])).rows;
+    assert.equal(alerts.length, 1, 'only the designer, once; the lead gave the to-dos to themselves');
+    assert.equal(Number(alerts[0].person_id), s.designer);
+    assert.match(alerts[0].title, /^Lead TD-8 gave you #2 Concept$/);
+    await c.query(`SELECT set_config('app.person_id', $1, true)`, [String(s.designer)]);
+    await c.query('INSERT INTO task_todo (project_id, task_id, text, person_id) VALUES ($1, $2, $3, $4), ($1, $2, $5, $4)', [s.projectId, s.a, 'Five', s.lead, 'Six']);
+    const n = await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM notification WHERE kind = 'assigned' AND person_id = $1`, [s.lead]);
+    assert.equal(n.n, 1, 'two to-dos given in one go make one alert');
+  });
+});

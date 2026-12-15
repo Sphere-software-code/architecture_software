@@ -6,6 +6,7 @@ import type pg from 'pg';
 import { allowed } from '../scripts/lib/vocab.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { vocabOf } from './intake-web.ts';
+import { drawingsSwitch } from './files.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
@@ -84,7 +85,8 @@ ${textarea('notes', 'Notes', f.notes)}`;
     const behind = rows.filter((r) => r.gfc_code && r.latest_code !== r.gfc_code).length;
     const l = await lists(p);
     const f: Form = keep ?? { discipline: 'interior', first_revision: 'R0' };
-    const body = html`${CSS}${crumbs(p)}<h1>Drawings</h1>${okBox(c.req.query('ok'))}${keep ? '' : errorBox(error ?? c.req.query('err'))}
+    const nFiles = Number((await pool.query('SELECT count(*) FROM file WHERE project_id = $1', [p.id])).rows[0].count);
+    const body = html`${CSS}${crumbs(p)}<h1>Drawings</h1>${drawingsSwitch(p, 'drawings', nFiles)}${okBox(c.req.query('ok'))}${keep ? '' : errorBox(error ?? c.req.query('err'))}
 ${toolbar(html`Site works only from the revision marked <b>GFC</b> (Good for Construction): one per drawing; issuing a newer one supersedes the old.`, addButton('Add a drawing'))}
 ${rows.length ? html`<p class="small">${rows.length} drawing${rows.length === 1 ? '' : 's'} · ${onSite} issued for construction${behind ? html` · <span class="behind">${behind} with a newer revision not yet on site</span>` : ''}</p>
 <table><tr><th>Number</th><th>Title</th><th>Discipline</th><th>Room</th><th>On site (GFC)</th><th>Latest revision</th><th>Revisions</th></tr>
@@ -96,7 +98,7 @@ ${addDialog('Add a drawing', html`${keep ? errorBox(error) : ''}<form method="po
 ${input('first_revision', 'First revision', f.first_revision, { placeholder: 'R0 (leave blank to add revisions later)' })}
 ${select('prepared_by_person_id', 'Prepared by', l.team, f.prepared_by_person_id, { blank: '' })}
 <div><button>Add drawing</button> <span class="small muted">the first revision starts as a draft</span></div></form>
-<p class="small muted">The drawing files themselves (PDF, DWG) attach once file storage is built.</p>`, !!keep)}`;
+<p class="small muted">Upload the drawing files (DWG, PDF) under Files, then pick one on each revision.</p>`, !!keep)}`;
     return c.html(page(`Drawings ${p.code}`, 'projects', body));
   }
 
@@ -127,15 +129,25 @@ ${select('prepared_by_person_id', 'Prepared by', l.team, f.prepared_by_person_id
     const d = (await pool.query(`SELECT d.*, s.name AS room FROM drawing d LEFT JOIN space s ON s.id = d.space_id WHERE d.project_id = $1 AND d.id = $2`, [p.id, id])).rows[0] as Row | undefined;
     if (!d) return c.notFound();
     const revs = (await pool.query(`
-      SELECT r.*, pe.full_name AS prepared_by FROM drawing_revision r LEFT JOIN person pe ON pe.id = r.prepared_by_person_id
+      SELECT r.*, pe.full_name AS prepared_by, fl.original_filename AS file_name, fl.preview_status AS file_status
+        FROM drawing_revision r LEFT JOIN person pe ON pe.id = r.prepared_by_person_id LEFT JOIN file fl ON fl.id = r.file_id
        WHERE r.drawing_id = $1 ORDER BY r.created_at DESC, r.id DESC`, [d.id])).rows as Row[];
+    // The project's files, newest first, to attach to a revision (DWG and PDF first: what a drawing usually is).
+    const files = ((await pool.query(`SELECT id, original_filename FROM file WHERE project_id = $1
+        ORDER BY (lower(original_filename) ~ '\\.(dwg|pdf|dxf)$') DESC, uploaded_at DESC, id DESC`, [p.id])).rows as Row[])
+      .map((x) => [String(x.id), x.original_filename] as [string, string]);
     const l = await lists(p);
     const gfc = revs.find((r) => r.status === 'issued_for_construction');
     const url = `${base(p)}/drawings/${d.id}`;
     const f: Form = keep ?? { number: d.number, title: d.title, discipline: d.discipline, space_id: d.space_id ? String(d.space_id) : '', notes: d.notes ?? '' };
     const issued = revs.some((r) => ['issued_for_construction', 'superseded'].includes(r.status));
 
-    const revRow = (r: Row) => html`<tr><td><b>${r.revision_code}</b></td><td>${pill(r.status)}</td><td class="small">${r.change_note ?? ''}</td>
+    const fileCell = (r: Row) => r.file_id
+      ? html`<a href="${base(p)}/files/${r.file_id}" class="small">${r.file_name}</a>`
+      : HAND_STATUSES.includes(r.status) && files.length
+        ? html`<form method="post" action="${url}/revisions/${r.id}/file" style="display:flex;gap:6px"><select name="file_id" aria-label="File for ${r.revision_code}">${files.map(([v, t]) => html`<option value="${v}">${t}</option>`)}</select><button class="btn light">Attach</button></form>`
+        : html`<span class="small muted">none</span>`;
+    const revRow = (r: Row) => html`<tr><td><b>${r.revision_code}</b></td><td>${pill(r.status)}</td><td>${fileCell(r)}</td><td class="small">${r.change_note ?? ''}</td>
 <td class="small">${r.prepared_by ?? ''}</td><td class="small">${fmtTime(r.created_at)}</td><td class="small">${r.issued_at ? fmtTime(r.issued_at) : ''}</td>
 <td>${HAND_STATUSES.includes(r.status) ? html`<div style="display:flex;gap:6px;flex-wrap:wrap">
 <form method="post" action="${url}/revisions/${r.id}/status" style="display:flex;gap:6px"><select name="status">${HAND_STATUSES.map((s) => html`<option value="${s}" ${s === r.status ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`)}</select><button class="btn light">Set</button></form>
@@ -152,7 +164,7 @@ ${okBox(c.req.query('ok'))}${errorBox(error ?? c.req.query('err'))}
 <form method="post" action="${url}" class="grid" style="margin-top:10px">${drawingFields(l, f)}<div><button>Save</button></div></form>
 ${issued ? '' : html`<form method="post" action="${url}/delete" style="margin-top:8px"><button class="btn light">Delete this drawing</button> <span class="small muted">only while nothing has been issued</span></form>`}</details></div>
 <h2>Revisions (${revs.length})</h2>
-${revs.length ? html`<table><tr><th>Rev</th><th>Status</th><th>What changed</th><th>Prepared by</th><th>Added</th><th>Issued</th><th></th></tr>${revs.map(revRow)}</table>`
+${revs.length ? html`<table><tr><th>Rev</th><th>Status</th><th>File</th><th>What changed</th><th>Prepared by</th><th>Added</th><th>Issued</th><th></th></tr>${revs.map(revRow)}</table>`
   : html`<p class="muted">No revisions yet.</p>`}
 <p class="small muted">Draft → for review → approved by hand. <b>Issue for construction</b> puts a revision on site and marks the one there now superseded, in one step.
 Client approvals on a revision come with the Approvals screen.</p>
@@ -161,6 +173,7 @@ Client approvals on a revision come with the Approvals screen.</p>
 ${input('revision_code', 'Revision', keep?.revision_code ?? nextRevisionCode(revs[0]?.revision_code), { required: true, placeholder: 'R1' })}
 ${select('prepared_by_person_id', 'Prepared by', l.team, keep?.prepared_by_person_id, { blank: '' })}
 ${textarea('change_note', 'What changed', keep?.change_note)}
+${files.length ? select('file_id', 'File', files, keep?.file_id, { blank: 'none yet' }) : html`<p class="small muted">Upload the drawing's DWG or PDF under <a href="${base(p)}/files">Files</a> to attach it here.</p>`}
 <div><button>Add revision</button> <span class="small muted">starts as a draft</span></div></form>`;
     return c.html(page(`${d.number} ${p.code}`, 'projects', body));
   }
@@ -203,11 +216,24 @@ ${textarea('change_note', 'What changed', keep?.change_note)}
     const id = c.req.param('id')!;
     const f = (await c.req.parseBody()) as Form;
     try {
-      await pool.query(`INSERT INTO drawing_revision (project_id, drawing_id, revision_code, prepared_by_person_id, change_note) VALUES ($1,$2,$3,$4,$5)`,
-        [p.id, id, str(f, 'revision_code') ?? '', str(f, 'prepared_by_person_id'), str(f, 'change_note')]);
+      await pool.query(`INSERT INTO drawing_revision (project_id, drawing_id, revision_code, prepared_by_person_id, change_note, file_id) VALUES ($1,$2,$3,$4,$5,$6)`,
+        [p.id, id, str(f, 'revision_code') ?? '', str(f, 'prepared_by_person_id'), str(f, 'change_note'), str(f, 'file_id')]);
       return c.redirect(say(`${base(p)}/drawings/${id}`, 'ok', `Revision ${str(f, 'revision_code')} added as a draft.`));
     } catch (e) {
       return drawingPage(c, p, id, `Not saved. ${message(e)}`, f);
+    }
+  }));
+
+  // Attach a file to a revision that isn't on site yet (an issued set stays as it was issued).
+  app.post('/:code/drawings/:id{[0-9]+}/revisions/:rev{[0-9]+}/file', withProject(async (c, p) => {
+    const id = c.req.param('id')!;
+    const f = (await c.req.parseBody()) as Form;
+    try {
+      const r = await pool.query(`UPDATE drawing_revision SET file_id = $4 WHERE project_id = $1 AND drawing_id = $2 AND id = $3 AND status IN ('draft','for_review','approved')`,
+        [p.id, id, c.req.param('rev'), str(f, 'file_id')]);
+      return c.redirect(say(`${base(p)}/drawings/${id}`, r.rowCount ? 'ok' : 'err', r.rowCount ? 'File attached.' : 'An issued revision keeps the file it was issued with.'));
+    } catch (e) {
+      return c.redirect(say(`${base(p)}/drawings/${id}`, 'err', message(e)));
     }
   }));
 

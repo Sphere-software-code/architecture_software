@@ -288,6 +288,7 @@ ${rules}`;
 
     const body = html`${CSS}${crumbs(p, html`<a href="${base(p)}/tasks">Tasks</a> /`)}
 <h1>#${t.task_no} ${t.name} ${pill(t)}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
+${giveTo(url, t, team as Row[])}
 ${todoSection(url, t, todos, team as Row[])}
 ${canMoveTask(t.owner_person_id) ? '' : html`<p class="small muted">Only the task's owner or the project lead can move it.</p>`}
 <div class="card" ${canMoveTask(t.owner_person_id) ? '' : raw('hidden')}><b>Move to</b>
@@ -360,6 +361,27 @@ ${todos.length && !locked ? html`<p class="mt-3 mb-0 text-[13px] text-muted">The
   }
 
   const todoBack = (p: Row, t: Row, f: Form) => backTo(p, f, `${base(p)}/tasks/${t.task_no}`);
+
+  /** "Given to": one button per team member; the owner and project leads only. The person gets an alert (migration 008). */
+  function giveTo(url: string, t: Row, team: Row[]): Html | string {
+    if (!canEdit('tasks-add') || ['done', 'verified', 'cancelled'].includes(t.status)) return '';
+    return html`<div class="mb-4 flex flex-wrap items-center gap-1.5 text-[14px]"><span class="mr-1 text-muted">Given to</span>
+${team.map((m) => {
+      const on = String(m.id) === String(t.owner_person_id ?? '');
+      return html`<form method="post" action="${url}/owner" class="m-0" data-keep><input type="hidden" name="person_id" value="${on ? '' : m.id}">
+<button class="give ${on ? 'on' : ''}" title="${on ? `Take it back from ${m.full_name}` : `Give it to ${m.full_name}`}" aria-pressed="${on ? 'true' : 'false'}">${m.full_name}</button></form>`;
+    })}${team.length ? '' : html`<span class="text-muted">nobody on the team yet: add people on the Team tab</span>`}</div>`;
+  }
+
+  app.post('/:code/tasks/:no{[0-9]+}/owner', withTask(async (c, p, t) => {
+    const f = (await c.req.parseBody()) as Form;
+    const back = backTo(p, f, `${base(p)}/tasks/${t.task_no}`);
+    try {
+      const r = await pool.query(`UPDATE task SET owner_person_id = $2 WHERE id = $1 RETURNING (SELECT full_name FROM person WHERE id = $2) AS who`, [t.id, str(f, 'person_id')]);
+      const who = r.rows[0]?.who as string | null;
+      return c.redirect(say(back, 'ok', who ? `#${t.task_no} given to ${who}: they will see it on their Today page.` : `#${t.task_no} is no longer given to anyone.`));
+    } catch (e) { return c.redirect(say(back, 'err', dbMessage(e))); }
+  }));
 
   app.post('/:code/tasks/:no{[0-9]+}/todos', withTask(async (c, p, t) => {
     const f = (await c.req.parseBody()) as Form;

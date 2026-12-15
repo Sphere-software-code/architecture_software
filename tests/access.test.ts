@@ -80,3 +80,14 @@ test('to-dos: anyone may tick their own, only leads and the owner add or remove 
     assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/todos/7/tick', no, no)).ok);
   }
 });
+
+test('giving out tasks: only the owner and project leads', async () => {
+  const yes = async () => true;
+  for (const role of ['designer', 'site_supervisor', 'accounts'])
+    assert.equal((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/owner', yes, yes)).ok, false, role);
+  for (const role of ['principal', 'project_lead'])
+    assert.ok((await checkProjectRequest(ACCESS[role], 'POST', 'tasks/3/owner', yes, yes)).ok, role);
+  assert.equal((await checkProjectRequest(ACCESS.designer, 'POST', 'files', yes, yes)).ok, true, 'designers upload files');
+  assert.equal((await checkProjectRequest(ACCESS.site_supervisor, 'POST', 'files', yes, yes)).ok, false, 'site supervisors only look at files');
+  assert.equal((await checkProjectRequest(ACCESS.accounts, 'GET', 'files', yes, yes)).ok, false, 'files sit under Drawings, closed to accounts');
+});

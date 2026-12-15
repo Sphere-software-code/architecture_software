@@ -92,6 +92,8 @@ export const current = () => requestCtx.getStore();
 export function sectionOf(rest: string): Tab | 'edit' | null {
   const seg = rest.split('/')[0] ?? '';
   if (seg === 'measurements') return 'rooms';
+  // Design files share the Drawings rules: who may change drawings may upload.
+  if (seg === 'files') return 'drawings';
   if (seg === 'edit') return 'edit';
   return (ALL_TABS as string[]).includes(seg) ? (seg as Tab) : null;
 }

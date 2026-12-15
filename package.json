@@ -16,21 +16,26 @@
     "import-excel": "node --env-file-if-exists=.env scripts/import-excel.ts",
     "paste": "node --env-file-if-exists=.env scripts/paste.ts",
     "add-project": "node --env-file-if-exists=.env scripts/add-project.ts",
-    "web": "npm run --silent css && node --env-file-if-exists=.env web/server.ts",
-    "css": "tailwindcss -i web/styles.css -o web/public/app.css --minify"
+    "web": "npm run --silent css && npm run --silent client && node --env-file-if-exists=.env web/server.ts",
+    "css": "tailwindcss -i web/styles.css -o web/public/app.css --minify",
+    "client": "esbuild web/client/dxf.js web/client/dxf-worker.js web/client/ifc.js --bundle --minify --format=iife --target=es2022 --outdir=web/public/viewer --log-level=warning"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@hono/node-server": "^2.1.12",
+    "dxf-viewer": "^1.0.51",
     "exceljs": "^4.4.0",
     "hono": "^5.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "three": "^0.187.0",
+    "web-ifc": "^0.0.81"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }

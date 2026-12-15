@@ -64,7 +64,8 @@ Then open http://localhost:8181. Screens are added one section at a time:
 5. Tasks: board and list, the 31-step template (brief to handover), prerequisites, people, alerts and history; the database refuses moves out of order (done)
 6. Vendors: directory with trades (design, supply, install, maintain), and vendors on each project's tasks; the database refuses a vendor without the task's trade (done)
 7. Drawings: the register, revisions with what changed, and Issue for construction, which marks the old GFC revision superseded (done)
-8. Approvals, then BOQ, messages, files, imports (next, in the order on the project page)
+8. Files (on the Drawings tab: Register | Files): upload anything; DWG and DXF drawn in the browser, IFC in 3D, PDFs and photos as pictures, each drawing revision can carry its file (done; docs/FILES.md)
+9. Messages, then Approvals, BOQ, imports (next)
 
 How a studio runs a project, how each role would use these screens, and what the app still lacks: docs/RESEARCH.md.
 
@@ -89,6 +90,8 @@ The look follows the studio demo (architecture.sphere-software.com): Geist and G
 With nobody in the database yet, the sign-in page asks for the owner's name first.
 
 **To-dos.** Every task has a checklist. Each to-do is for one person on the team (none means the task's owner), and everyone sees theirs at the top of **Today** with a tick box. Ticking moves the task on the board, in the database (migration 004): the first tick starts it, the last tick finishes it, unticking (or adding a to-do to a finished task) moves it back to in progress. The order-of-work rules still hold: a tick can't start a task that waits on an unfinished one, and a task with open to-dos can't be marked done by hand. Verified stays a button for the lead. Anyone ticks their own to-dos; leads and the owner add, remove and tick any. Tasks made from the 31-step template start with its checklist (`seeds/005_template_todos.sql`); tasks made before keep none until someone adds them. Board cards, lists and Today show "2/5" with a bar.
+
+**Giving out work.** The owner and project leads give a task to someone with one button per team member ("Given to" on the task page, and "Not given to anyone yet" on their Today page); to-dos can be given to someone else on the task. The person gets an alert naming who gave it (migration 007; several to-dos given at once make one alert). Everyone's **Today** opens on "Your tasks": every task they own or have to-dos on, with a tick box, and their to-dos under it. Ticking a task with no to-dos finishes it; a task with to-dos finishes with its last to-do; tasks finished today stay at the bottom, ticked, so a wrong tick can be undone.
 
 **Who changed what.** Each database connection is told who is signed in before a page uses it (`app.person_id`), so the change log and "ticked by" name the person. Names and notes have length limits in the database (migration 005), with a plain message when something is too long.
 

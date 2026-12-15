@@ -33,7 +33,7 @@ mkdir -p "$rel"
 chmod 755 "$ROOT" "$ROOT/releases"
 git archive HEAD | tar -x -C "$rel"
 cp -a node_modules "$rel/"
-(cd "$rel" && ./node_modules/.bin/tailwindcss -i web/styles.css -o web/public/app.css --minify 2>/dev/null)
+(cd "$rel" && ./node_modules/.bin/tailwindcss -i web/styles.css -o web/public/app.css --minify 2>/dev/null && npm run --silent client)
 echo "$sha" > "$rel/VERSION"
 chown -R root:root "$rel" && chmod -R a+rX,go-w "$rel"
 

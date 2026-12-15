@@ -1,4 +1,6 @@
 // Section 1: projects. List, add, edit, and a project page that shows every part a project has.
+import type { LocalStore } from '../scripts/lib/storage.ts';
+import { addFileRoutes } from './files.ts';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
@@ -33,11 +35,11 @@ const PARTS: { key: string; title: string; what: string; sql: string; href?: str
   { key: 'approvals', title: 'Approvals', what: 'Client sign-offs on layout, design, BOQ and drawings.', sql: 'SELECT count(*) FROM approval WHERE project_id = $1' },
   { key: 'boq', title: 'BOQ', what: 'Bill of quantities: qty × rate by room and trade.', sql: 'SELECT count(*) FROM boq_item WHERE project_id = $1' },
   { key: 'messages', title: 'Messages', what: 'App, WhatsApp, email and call notes.', sql: 'SELECT count(*) FROM message WHERE project_id = $1' },
-  { key: 'files', title: 'Files', what: 'Photos, drawings and documents.', sql: 'SELECT count(*) FROM file WHERE project_id = $1' },
+  { key: 'files', title: 'Files', what: 'Photos, drawings and documents.', sql: 'SELECT count(*) FROM file WHERE project_id = $1', href: 'files' },
   { key: 'imports', title: 'Imports', what: 'Every paste, Excel upload and form session.', sql: 'SELECT count(*) FROM intake_batch WHERE project_id = $1' },
 ];
 
-export function projectRoutes(pool: pg.Pool): Hono {
+export function projectRoutes(pool: pg.Pool, store: LocalStore): Hono {
   const app = new Hono();
   let vocab: Vocab | null = null;
   const getVocab = async () => (vocab ??= await loadVocab(pool));
@@ -260,5 +262,6 @@ ${p.notes ? html`<div class="col-span-2 border-t border-line pt-3 text-[14px] te
   addTaskRoutes(app, pool);
   addProjectVendorRoutes(app, pool);
   addDrawingRoutes(app, pool);
+  addFileRoutes(app, pool, store);
   return app;
 }

@@ -11,6 +11,8 @@ import { vendorRoutes } from './vendors.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LocalStore } from '../scripts/lib/storage.ts';
 import { buildTemplate } from '../scripts/excel-template.ts';
 import { vocabOf } from './intake-web.ts';
 import { APP_CSS } from './ui.ts';
@@ -21,6 +23,11 @@ import { todayRoutes } from './today.ts';
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
 const pool = makePool(url);
+// Uploaded files: UPLOADS_DIR (the always-on service: /var/lib/architecture_software/uploads), else uploads/ in the
+// repo; the test database always gets its own folder, uploads-test/.
+const testing = process.argv.includes('--test');
+const store = new LocalStore(testing ? fileURLToPath(new URL('../uploads-test', import.meta.url))
+  : process.env.UPLOADS_DIR || fileURLToPath(new URL('../uploads', import.meta.url)));
 // Who is acting: before a request uses a connection, the connection is told who is signed in (app.person_id, read
 // by current_actor()), so the change log and "ticked by" record them; nobody signed in clears it. This runs in the
 // request's own flow (after the connection is handed over), never in a pool event, which can fire while another
@@ -49,6 +56,7 @@ app.use('*', async (c, next) => {
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('Referrer-Policy', 'same-origin');
 });
+app.get('/favicon.ico', (c) => c.body(null, 204, { 'cache-control': 'public, max-age=86400' }));
 app.get('/robots.txt', (c) => c.text('User-agent: *\nDisallow: /\n'));
 app.get('/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));
 if (!APP_CSS) console.warn('web/public/app.css is missing: run `npm run css` (npm run web does it for you).');
@@ -63,11 +71,24 @@ app.get('/fonts/:file{[a-z0-9-]+\\.woff2}', async (c) => {
   }
   return c.notFound();
 });
+// The in-browser viewers (built by `npm run client`), web-ifc's WebAssembly, and a TrueType font for text in DXFs.
+const VIEWER: Record<string, [string, string]> = {
+  'dxf.js': ['./public/viewer/dxf.js', 'text/javascript'], 'dxf-worker.js': ['./public/viewer/dxf-worker.js', 'text/javascript'],
+  'ifc.js': ['./public/viewer/ifc.js', 'text/javascript'], 'web-ifc.wasm': ['../node_modules/web-ifc/web-ifc.wasm', 'application/wasm'],
+  'font.ttf': ['file:///usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'font/ttf'],
+};
+app.get('/viewer/:file', async (c) => {
+  const v = VIEWER[c.req.param('file')];
+  if (!v) return c.notFound();
+  try {
+    return c.body(await readFile(new URL(v[0], import.meta.url)), 200, { 'content-type': v[1], 'cache-control': 'public, max-age=3600' });
+  } catch { return c.text('Not built: run npm run client', 404); }
+});
 // Sign-in, then the check on every request below it: who is asking and what their role may see and change.
 addSession(app, pool);
 app.get('/', (c) => c.redirect('/today'));
 todayRoutes(app, pool);
-app.route('/projects', projectRoutes(pool));
+app.route('/projects', projectRoutes(pool, store));
 app.route('/people', peopleRoutes(pool));
 app.route('/vendors', vendorRoutes(pool));
 app.get('/intake-template.xlsx', async (c) => {

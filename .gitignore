@@ -4,3 +4,5 @@ uploads/
 *.log
 templates/*.xlsx
 web/public/
+uploads/
+uploads-test/
