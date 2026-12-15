@@ -32,7 +32,7 @@ LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('app.person_id', true), 
 -- One lock per project for anything that changes the dependency graph, so two sessions
 -- can't each add half of a cycle at the same time.
 CREATE FUNCTION lock_task_graph(p_project_id bigint) RETURNS void
-LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(hashtextextended('architecture_software.task_graph:' || p_project_id, 0)) $$;
+LANGUAGE sql AS $$ SELECT pg_advisory_xact_lock(hashtextextended('task_graph:' || p_project_id, 0)) $$;
 
 -- ---------------------------------------------------------------- task numbering
 
@@ -144,7 +144,7 @@ CREATE FUNCTION task_template_dependency_check() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE cycle bigint[];
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtextextended('architecture_software.template_graph:' || NEW.template_set, 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('template_graph:' || NEW.template_set, 0));
   WITH RECURSIVE up(id, path) AS (
     SELECT NEW.depends_on_template_id, ARRAY[NEW.depends_on_template_id]
     UNION ALL

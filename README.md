@@ -1,4 +1,4 @@
-# architecture_software
+# Architecture software
 
 Project management for architecture and interior projects: site survey, measurements, vendors,
 drawings, BOQ and an order-of-work task plan. Postgres-first: the rules live in the database.
