@@ -14,7 +14,8 @@
     "form": "node --env-file-if-exists=.env scripts/form.ts",
     "excel-template": "node --env-file-if-exists=.env scripts/excel-template.ts",
     "import-excel": "node --env-file-if-exists=.env scripts/import-excel.ts",
-    "paste": "node --env-file-if-exists=.env scripts/paste.ts"
+    "paste": "node --env-file-if-exists=.env scripts/paste.ts",
+    "add-project": "node --env-file-if-exists=.env scripts/add-project.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

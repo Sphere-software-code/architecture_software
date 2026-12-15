@@ -47,6 +47,13 @@ The rules the database enforces, and the task template set, are listed at the en
 
 ## Getting data in
 
+First add the project (once):
+
+```sh
+npm run add-project -- SPH-1 "Project name" --city Mumbai --client "Client name"
+```
+
+
 Three ways, all going through the same checks (`scripts/lib/intake.ts`) and all recorded in `intake_batch`,
 so every row can be traced to where it came from (`intake_batch_id` on spaces, site visits, measurements,
 observations and vendors). Lengths can be typed as `14'6"`, `14' 6"`, `14'-6"`, `4420`, `4420mm` or `4.42m`

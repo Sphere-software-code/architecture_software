@@ -41,7 +41,7 @@ export async function resolveProject(db: Db, code: string | undefined): Promise<
   const r = await db.query('SELECT id, code, name FROM project WHERE lower(code) = lower($1)', [code]);
   if (r.rowCount) return r.rows[0];
   const all = (await db.query('SELECT code FROM project ORDER BY id')).rows.map((x) => x.code);
-  throw new UserError(`No project with code "${code}". Projects: ${all.length ? all.join(', ') : '(none yet: add one in psql first)'}`);
+  throw new UserError(`No project with code "${code}". Projects: ${all.length ? all.join(', ') : '(none yet)'}\nAdd one with: npm run add-project -- ${code} "Project name"`);
 }
 
 /** --by takes a person id or email; the id goes to app.person_id so the activity log knows who did it. */
