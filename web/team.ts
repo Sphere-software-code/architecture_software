@@ -6,7 +6,7 @@ import { allowed, loadVocab } from '../scripts/lib/vocab.ts';
 import { today } from '../scripts/lib/cli.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { ROLE_HELP } from './people.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, fmtDate, initials, input, okBox, page, select, toolbar, projectBar } from './ui.ts';
 
 /** Adds /:code/team routes to the projects app. */
 export function addTeamRoutes(app: Hono, pool: pg.Pool): void {
@@ -36,20 +36,12 @@ export function addTeamRoutes(app: Hono, pool: pg.Pool): void {
     const body = html`${projectBar(p)}
 <h1>Team</h1>
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-<div class="card small">
-  <b>Rules the database keeps</b>
-  <ul style="margin:6px 0 0;padding-left:18px">
-    <li>A task's owner must be on this team. Someone not on the team can't be given a task here.</li>
-    <li>When a task with no owner becomes ready to start, the team's current <b>project leads</b> get the alert.</li>
-    <li>People who leave are marked "left" with a date, not deleted, so the tasks they did still show who did them.</li>
-  </ul>
-</div>
+${toolbar(`${current.length} on the team now`, addButton('Add someone'))}
 ${!hasLead && current.length ? html`<div class="err">No project lead on this team yet: alerts for tasks without an owner would reach nobody.</div>` : ''}
 
-<h2>On the team now (${current.length})</h2>
 ${current.length
   ? html`<table><tr><th>Name</th><th>Role on this project</th><th>Joined</th><th>Tasks owned</th><th>Contact</th><th></th></tr>
-${current.map((m) => html`<tr><td>${m.full_name}${m.is_active ? '' : html` <span class="tag">inactive at studio</span>`}</td>
+${current.map((m) => html`<tr><td><span class="inline-flex items-center gap-2"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-stone-100 text-[11px] font-bold text-stone-600">${initials(m.full_name)}</span><b class="font-semibold">${m.full_name}</b></span>${m.is_active ? '' : html` <span class="tag">inactive at studio</span>`}</td>
 <td><form method="post" action="/projects/${code}/team/${m.person_id}/role" style="display:flex;gap:6px">
   <select name="project_role">${roleOptions.map(([v, t]) => html`<option value="${v}" ${v === m.project_role ? 'selected' : ''}>${t}</option>`)}</select>
   <button class="btn light">Change</button></form></td>
@@ -58,17 +50,6 @@ ${current.map((m) => html`<tr><td>${m.full_name}${m.is_active ? '' : html` <span
   <input type="date" name="left_on" value="${today()}" style="width:150px"><button class="btn light">Mark as left</button></form></td></tr>`)}</table>`
   : html`<p class="muted">Nobody yet.</p>`}
 
-<h2>Add someone</h2>
-${others.length
-  ? html`<form method="post" action="/projects/${code}/team" class="grid card">
-  ${select('person_id', 'Person', others.map((o) => [String(o.id), `${o.full_name} (${o.role.replaceAll('_', ' ')})`] as [string, string]), null, { required: true })}
-  ${select('project_role', 'Role on this project', roleOptions, null, { blank: '(their usual role)' })}
-  ${input('joined_on', 'Joined on', today(), { type: 'date' })}
-  <div><button>Add to team</button></div>
-</form>`
-  : html`<p class="muted">${members.length ? 'Everyone active at the studio is already on this team.' : 'Nobody at the studio yet.'}</p>`}
-<p class="small">Someone missing? Add them on <a href="/people">People</a> first.</p>
-<p class="small muted">Roles: ${roleList.map((r, i) => html`${i ? ' · ' : ''}<b>${r.replaceAll('_', ' ')}</b> ${ROLE_HELP[r] ?? ''}`)}</p>
 
 ${past.length ? html`<h2>Left the project (${past.length})</h2>
 <table><tr><th>Name</th><th>Role</th><th>Joined</th><th>Left</th><th>Tasks owned</th><th></th></tr>
@@ -77,7 +58,24 @@ ${past.map((m) => html`<tr class="muted"><td>${m.full_name}</td><td>${m.project_
   <form method="post" action="/projects/${code}/team/${m.person_id}/rejoin"><button class="btn light">Back on the team</button></form>
   ${Number(m.owns) + Number(m.takes_part) === 0
     ? html`<form method="post" action="/projects/${code}/team/${m.person_id}/remove"><button class="btn light" title="Only possible when they have no tasks here">Remove (added by mistake)</button></form>` : ''}
-</td></tr>`)}</table>` : ''}`;
+</td></tr>`)}</table>` : ''}
+<details class="box small mt-4"><summary>Rules the database keeps</summary>
+  <ul>
+    <li>A task's owner must be on this team. Someone not on the team can't be given a task here.</li>
+    <li>When a task with no owner becomes ready to start, the team's current <b>project leads</b> get the alert.</li>
+    <li>People who leave are marked "left" with a date, not deleted, so the tasks they did still show who did them.</li>
+  </ul>
+</details>
+<p class="small muted">Roles: ${roleList.map((r, i) => html`${i ? ' · ' : ''}<b>${r.replaceAll('_', ' ')}</b> ${ROLE_HELP[r] ?? ''}`)}</p>
+${addDialog('Add someone to the team', html`${others.length
+  ? html`<form method="post" action="/projects/${code}/team" class="grid">
+  ${select('person_id', 'Person', others.map((o) => [String(o.id), `${o.full_name} (${o.role.replaceAll('_', ' ')})`] as [string, string]), null, { required: true })}
+  ${select('project_role', 'Role on this project', roleOptions, null, { blank: '(their usual role)' })}
+  ${input('joined_on', 'Joined on', today(), { type: 'date' })}
+  <div><button>Add to team</button></div>
+</form>`
+  : html`<p class="muted">${members.length ? 'Everyone active at the studio is already on this team.' : 'Nobody at the studio yet.'}</p>`}
+<p class="small">Someone missing? Add them on <a href="/people">People</a> first.</p>`)}`;
     return c.html(page(`Team ${p.code}`, 'projects', body));
   });
 

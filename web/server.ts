@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildTemplate } from '../scripts/excel-template.ts';
 import { vocabOf } from './intake-web.ts';
+import { APP_CSS } from './ui.ts';
 
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
@@ -19,6 +20,8 @@ const pool = makePool(url);
 
 const app = new Hono();
 app.get('/', (c) => c.redirect('/projects'));
+app.get('/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));
+if (!APP_CSS) console.warn('web/public/app.css is missing: run `npm run css` (npm run web does it for you).');
 app.route('/projects', projectRoutes(pool));
 app.route('/people', peopleRoutes(pool));
 app.route('/vendors', vendorRoutes(pool));

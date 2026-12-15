@@ -9,7 +9,7 @@ import { today } from '../scripts/lib/cli.ts';
 import { emptyInput, type IntakeInput } from '../scripts/lib/intake.ts';
 import { type Form, type Row, findProject, isoDate, str } from './data.ts';
 import { SHORTHAND_GUIDE, checkExcel, checkPaste, discardBatch, errorsHtml, planHtml, saveBatch, saveOne, vocabOf, type Checked } from './intake-web.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const MAX_UPLOAD = 5 * 1024 * 1024;
@@ -53,13 +53,13 @@ ${textarea('notes', 'Notes', f.notes)}`;
        WHERE v.project_id = $1 ORDER BY v.visit_date DESC, v.id DESC`, [p.id])).rows as Row[];
     const body = html`${crumbs(p)}<h1>Site visits</h1>
 ${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-<p class="muted">Each trip to site. Open a visit to record its rooms, measurements and problems.</p>
+${toolbar('Each trip to site. Open a visit to record its rooms, measurements and problems.', addButton('Add a site visit'))}
 ${rows.length ? html`<table><tr><th>Date</th><th>Purpose</th><th>Led by</th><th>Who else came</th><th>Measurements</th><th>Problems</th></tr>
 ${rows.map((v) => html`<tr><td><a href="${visitUrl(p, v.id)}">${fmtDate(v.visit_date)}</a></td><td>${words(v.purpose)}</td><td>${v.led_by ?? ''}</td>
 <td>${v.attendees ?? ''}</td><td>${v.measurements}</td><td>${v.problems}</td></tr>`)}</table>`
   : html`<p class="muted">No visits yet.</p>`}
-<h2>Add a site visit</h2>
-<form method="post" action="${visitsUrl(p)}" class="grid card">${await visitFields({})}<div><button>Add visit</button></div></form>`;
+${addDialog('Add a site visit', html`<form method="post" action="${visitsUrl(p)}" class="grid card">${await visitFields({})}<div><button>Add visit</button></div></form>
+<p class="small muted">After adding it you record the rooms, sizes and problems found on it.</p>`, !rows.length)}`;
     return c.html(page(`Visits ${p.code}`, 'projects', body));
   });
 

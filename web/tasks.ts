@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { today } from '../scripts/lib/cli.ts';
 import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
-import { dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
   planned: 'planned', confirmed: 'confirmed', in_progress: 'in progress', done: 'done', verified: 'verified', cancelled: 'cancelled',
@@ -189,18 +189,17 @@ ${tasks.map((t) => html`<tr><td>${t.task_no}</td><td><a href="${base(p)}/tasks/$
 <td><form method="post" action="${base(p)}/tasks/${t.task_no}/status" style="display:flex;gap:6px"><input type="hidden" name="back" value="${url}">
 <select name="status">${STATUSES.map((s) => html`<option value="${s}" ${s === t.status ? 'selected' : ''}>${STATUS_TEXT[s]}</option>`)}</select><button class="btn light">Set</button></form></td></tr>`)}</table>`;
 
-    const addForm = html`<details class="box" id="add"><summary>Add a task</summary>
-<form method="post" action="${base(p)}/tasks" class="grid">${await taskFields(p.id, {}, false)}
+    const addForm = addDialog('Add a task', html`<form method="post" action="${base(p)}/tasks" class="grid">${await taskFields(p.id, {}, false)}
 ${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
 <div class="prereq-pick">${[...tasks].sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || a.task_no - b.task_no).map((t) => html`<label>
 <input type="checkbox" name="waits_on" value="${t.task_no}"> #${t.task_no} ${t.name} <span class="muted">(${STATUS_TEXT[t.status]})</span></label>`)}</div></div>` : ''}
-<div><button>Add task</button></div></form></details>`;
+<div><button>Add task</button></div></form>`);
 
     const body = html`${CSS}${crumbs(p)}<h1>Tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-${tasks.length ? html`<p>${view === 'board' ? html`<b>Board</b> · <a href="${base(p)}/tasks?view=list">List</a>` : html`<a href="${base(p)}/tasks">Board</a> · <b>List</b>`}
-<span class="muted small"> · ${tasks.length} tasks, ${counts.ready} ready to start, ${counts.waiting} waiting</span>
-<a class="btn light" href="#add" onclick="document.getElementById('add').open=true" style="float:right">+ Add a task</a></p>
-${view === 'board' ? boardHtml : listHtml}` : html`<p class="muted">No tasks yet. Start from a template below, or add tasks one by one.</p>`}
+${tasks.length ? html`${toolbar(html`<span class="mr-2 inline-flex rounded-md border border-stone-300 bg-white p-0.5 align-middle">${(['board', 'list'] as const).map((v) => html`<a href="${base(p)}/tasks${v === 'list' ? '?view=list' : ''}"
+ class="${view === v ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'} rounded px-2.5 py-1 text-[13px] font-semibold capitalize hover:no-underline">${v}</a>`)}</span>
+<b class="text-stone-900">${tasks.length}</b> tasks · <b class="text-stone-900">${counts.ready}</b> ready to start · <b class="text-stone-900">${counts.waiting}</b> waiting`, addButton('Add a task'))}
+${view === 'board' ? boardHtml : listHtml}` : toolbar('No tasks yet. Start from a template below, or add tasks one by one.', addButton('Add a task'))}
 ${addForm}
 <details class="box" ${tasks.length ? '' : 'open'}><summary>${tasks.length ? 'Add steps from a template' : 'Start from a template'}</summary>
 ${sets.map((s) => html`<div class="card"><b>${s.name}</b> <span class="muted small">(${s.steps} steps${s.retired_on ? html`, replaced on ${fmtDate(s.retired_on)}` : ''})</span>${s.description ? html`<div class="small muted">${s.description}</div>` : ''}

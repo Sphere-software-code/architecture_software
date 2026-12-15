@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
-import { dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, fmtDate, initials, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
 import { findProject as lookup } from './data.ts';
 import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
@@ -97,19 +97,34 @@ export function projectRoutes(pool: pg.Pool): Hono {
 
   app.get('/', async (c) => {
     const rows = (await pool.query(`
-      SELECT p.code, p.name, p.status, p.project_type, p.city, c.name AS client,
-             (SELECT count(*) FROM space s WHERE s.project_id = p.id) AS rooms,
-             (SELECT count(*) FROM site_visit v WHERE v.project_id = p.id) AS visits,
-             (SELECT count(*) FROM task t WHERE t.project_id = p.id) AS tasks
+      SELECT p.code, p.name, p.status, p.project_type, p.city, p.target_handover_date, c.name AS client,
+             (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status <> 'cancelled') AS tasks,
+             (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status IN ('done','verified')) AS done,
+             (SELECT count(*) FROM task_board b WHERE b.project_id = p.id AND b.ready_to_start) AS ready,
+             (SELECT count(*) FROM observation o WHERE o.project_id = p.id AND o.status IN ('open','in_progress')) AS problems,
+             (SELECT count(*) FROM project_member m WHERE m.project_id = p.id AND m.left_on IS NULL) AS team,
+             (SELECT st.name FROM project_stage ps JOIN stage st ON st.id = ps.stage_id
+               WHERE ps.project_id = p.id AND ps.status = 'in_progress' ORDER BY st.sort_order LIMIT 1) AS stage
         FROM project p LEFT JOIN client c ON c.id = p.client_id ORDER BY p.id DESC`)).rows;
-    const body = html`<div class="head"><h1>Projects</h1><a class="btn" href="#add" onclick="document.getElementById('add').open=true">+ New project</a></div>
+    const stat = (n: number, label: string, bad = false) => html`<div><div class="${bad && n ? 'text-red-700' : 'text-stone-900'} text-base font-semibold">${n}</div>
+<div class="text-[11px] text-stone-500">${label}</div></div>`;
+    const cardOf = (r: Record<string, any>) => {
+      const pct = Number(r.tasks) ? Math.round((100 * Number(r.done)) / Number(r.tasks)) : 0;
+      return html`<a href="/projects/${encodeURIComponent(r.code)}" class="block rounded-xl border border-stone-200 bg-white p-4 text-stone-900 shadow-xs transition hover:-translate-y-px hover:border-stone-300 hover:no-underline hover:shadow-md">
+<div class="flex items-start justify-between gap-3"><div class="min-w-0"><div class="truncate text-[15px] font-semibold">${r.name}</div>
+<div class="mt-0.5 truncate text-[13px] text-stone-500">${[r.client, r.city, r.project_type].filter(Boolean).join(' · ')}</div></div><span class="code shrink-0">${r.code}</span></div>
+<div class="mt-3 flex flex-wrap items-center gap-2 text-[12px]"><span class="rounded-full bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">${r.stage ?? 'No stage started'}</span>
+${r.target_handover_date ? html`<span class="text-stone-500">Handover ${fmtDate(r.target_handover_date)}</span>` : ''}${r.status !== 'active' ? html`<span class="tag">${r.status.replaceAll('_', ' ')}</span>` : ''}</div>
+<div class="mt-3"><div class="flex justify-between text-xs text-stone-500"><span>Tasks done</span><span class="font-semibold text-stone-700">${r.done} of ${r.tasks}</span></div>
+<div class="mt-1 h-1.5 overflow-hidden rounded-full bg-stone-100"><div class="h-full rounded-full bg-brand-600" style="width:${pct}%"></div></div></div>
+<div class="mt-3 grid grid-cols-3 gap-2 border-t border-stone-100 pt-3 text-center">${stat(Number(r.ready), 'ready to start')}${stat(Number(r.problems), 'open problems', true)}${stat(Number(r.team), 'on the team')}</div></a>`;
+    };
+    const body = html`<div class="head"><div><h1>Projects</h1><p class="mt-0.5 mb-0 text-[13px] text-stone-500">${rows.length} project${rows.length === 1 ? '' : 's'}</p></div>${addButton('New project')}</div>
 ${okBox(c.req.query('ok'))}
-${rows.length
-  ? html`<table><tr><th>Project</th><th>Code</th><th>Client</th><th>City</th><th>Type</th><th>Status</th><th>Rooms</th><th>Visits</th><th>Tasks</th></tr>
-${rows.map((r) => html`<tr><td><a href="/projects/${encodeURIComponent(r.code)}">${r.name}</a></td><td><span class="code">${r.code}</span></td><td>${r.client ?? ''}</td>
-<td>${r.city ?? ''}</td><td>${r.project_type}</td><td>${r.status.replaceAll('_', ' ')}</td><td>${r.rooms}</td><td>${r.visits}</td><td>${r.tasks}</td></tr>`)}</table>`
-  : html`<p class="muted">No projects yet. Add your first one below.</p>`}
-<details class="box" id="add" ${rows.length ? '' : 'open'}><summary>New project</summary>${await projectForm({}, '/projects', 'Add project')}</details>`;
+${rows.length ? html`<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">${rows.map(cardOf)}</div>`
+  : html`<div class="rounded-xl border border-dashed border-stone-300 bg-white p-10 text-center"><p class="font-semibold">No projects yet</p>
+<p class="text-stone-500">Add the first one to start planning it.</p>${addButton('New project')}</div>`}
+${addDialog('New project', await projectForm({}, '/projects', 'Add project'), !rows.length)}`;
     return c.html(page('Projects', 'projects', body));
   });
 
@@ -127,41 +142,96 @@ ${rows.map((r) => html`<tr><td><a href="/projects/${encodeURIComponent(r.code)}"
     const p = await findProject(c.req.param('code'));
     if (!p) return c.html(page('Not found', 'projects', html`<p>No project with that code. <a href="/projects">All projects</a></p>`), 404);
     const counts = await Promise.all(PARTS.map(async (part) => Number((await pool.query(part.sql, [p.id])).rows[0].count)));
-    const [stageNow, ready, underWay, problems] = await Promise.all([
-      pool.query(`SELECT st.name, ps.status FROM project_stage ps JOIN stage st ON st.id = ps.stage_id
-                   WHERE ps.project_id = $1 AND ps.status IN ('in_progress','not_started')
-                   ORDER BY ps.status = 'in_progress' DESC, st.sort_order LIMIT 1`, [p.id]),
-      pool.query('SELECT task_no, name FROM task_board WHERE project_id = $1 AND ready_to_start ORDER BY task_no', [p.id]),
-      pool.query(`SELECT task_no, name, status FROM task WHERE project_id = $1 AND status IN ('confirmed','in_progress') ORDER BY task_no`, [p.id]),
-      pool.query(`SELECT count(*) AS n, count(*) FILTER (WHERE severity IN ('critical','high')) AS bad FROM observation
-                   WHERE project_id = $1 AND status IN ('open','in_progress')`, [p.id]),
+    const n = (key: string) => counts[PARTS.findIndex((part) => part.key === key)] ?? 0;
+    const [stages, ready, underWay, problems, team, totals] = await Promise.all([
+      pool.query(`SELECT st.name, ps.status, ps.planned_start FROM stage st LEFT JOIN project_stage ps ON ps.stage_id = st.id AND ps.project_id = $1
+                   ORDER BY st.sort_order`, [p.id]),
+      pool.query(`SELECT task_no, name, trade, owner FROM task_board WHERE project_id = $1 AND ready_to_start ORDER BY task_no`, [p.id]),
+      pool.query(`SELECT task_no, name, trade, owner, status FROM task_board WHERE project_id = $1 AND status IN ('confirmed','in_progress') ORDER BY task_no`, [p.id]),
+      pool.query(`SELECT o.description, o.severity, s.name AS room FROM observation o LEFT JOIN space s ON s.id = o.space_id
+                   WHERE o.project_id = $1 AND o.status IN ('open','in_progress')
+                   ORDER BY array_position(ARRAY['critical','high','medium','low'], o.severity), o.id LIMIT 5`, [p.id]),
+      pool.query(`SELECT pe.full_name, m.project_role FROM project_member m JOIN person pe ON pe.id = m.person_id
+                   WHERE m.project_id = $1 AND m.left_on IS NULL ORDER BY m.project_role, pe.full_name`, [p.id]),
+      pool.query(`SELECT count(*) FILTER (WHERE status <> 'cancelled') AS total, count(*) FILTER (WHERE status IN ('done','verified')) AS done
+                    FROM task WHERE project_id = $1`, [p.id]),
     ]);
     const base = `/projects/${encodeURIComponent(p.code)}`;
-    const money = (n: string | null) => (n == null ? '' : `₹${Number(n).toLocaleString('en-IN')}`);
-    const facts = [p.client_name, p.project_type, p.status.replaceAll('_', ' '), [p.site_address, p.city].filter(Boolean).join(', '),
-      p.carpet_area_sqft ? `${Number(p.carpet_area_sqft)} sq ft` : '', money(p.budget_amount),
-      p.start_date ? `start ${fmtDate(p.start_date)}` : '', p.target_handover_date ? `handover ${fmtDate(p.target_handover_date)}` : ''].filter(Boolean);
-    const taskList = (rows: Record<string, any>[]) => html`${rows.slice(0, 4).map((t) => html`<div class="small"><a href="${base}/tasks/${t.task_no}">#${t.task_no} ${t.name}</a></div>`)}
-${rows.length > 4 ? html`<div class="small muted">and ${rows.length - 4} more</div>` : ''}`;
-    const st = stageNow.rows[0];
-    const pr = problems.rows[0];
-    const built = PARTS.map((part, i) => ({ ...part, n: counts[i] })).filter((part) => part.href);
+    const money = (v: string | null) => (v == null ? '' : `₹${Number(v).toLocaleString('en-IN')}`);
+    const total = Number(totals.rows[0].total), done = Number(totals.rows[0].done);
+    const pct = total ? Math.round((100 * done) / total) : 0;
+    const st = stages.rows as Record<string, any>[];
+    const finished = (x?: Record<string, any>) => x?.status === 'done' || x?.status === 'skipped';
+    const DOT: Record<string, string> = {
+      done: 'bg-brand-600 text-white', skipped: 'bg-stone-300 text-white', in_progress: 'bg-white text-brand-700 ring-2 ring-brand-600',
+      not_started: 'bg-stone-100 text-stone-500 ring-1 ring-stone-200',
+    };
+    const stepper = html`<ol class="m-0 flex list-none overflow-x-auto p-0 pb-1">${st.map((x, i) => html`<li class="relative flex min-w-[74px] flex-1 flex-col items-center text-center">
+${i ? html`<span class="${finished(st[i - 1]) ? 'bg-brand-600' : 'bg-stone-200'} absolute top-3 right-1/2 -left-1/2 h-0.5"></span>` : ''}
+<span class="${DOT[x.status ?? 'not_started']} relative z-10 grid size-6 place-items-center rounded-full text-[11px] font-bold">${finished(x) ? '✓' : i + 1}</span>
+<span class="${x.status === 'in_progress' ? 'font-semibold text-stone-900' : 'text-stone-500'} mt-1.5 px-1 text-[11.5px] leading-tight">${x.name}</span></li>`)}</ol>`;
+    const SEV: Record<string, string> = { critical: 'bg-red-700 text-white', high: 'bg-red-50 text-red-700', medium: 'bg-amber-50 text-amber-800', low: 'bg-green-50 text-green-700' };
+    const ROLE: Record<string, string> = { principal: 'bg-violet-50 text-violet-700', project_lead: 'bg-brand-50 text-brand-700', designer: 'bg-sky-50 text-sky-700',
+      site_supervisor: 'bg-amber-50 text-amber-800', accounts: 'bg-stone-100 text-stone-600' };
+    const panel = (title: Html | string, href: string, linkText: string, content: Html) => html`<section class="rounded-xl border border-stone-200 bg-white shadow-xs">
+<div class="flex items-center justify-between border-b border-stone-100 px-4 py-2.5"><h2 class="m-0 text-sm">${title}</h2><a href="${href}" class="text-[13px]">${linkText}</a></div>
+<div class="px-4 py-3">${content}</div></section>`;
+    const taskRows = (rows: Record<string, any>[], empty: string) => rows.length
+      ? html`<ul class="m-0 list-none divide-y divide-stone-100 p-0">${rows.slice(0, 6).map((t) => html`<li class="flex items-baseline gap-2 py-1.5">
+<span class="w-8 shrink-0 text-xs font-semibold text-stone-400">#${t.task_no}</span><span class="min-w-0 flex-1"><a href="${base}/tasks/${t.task_no}" class="font-medium text-stone-900">${t.name}</a>
+<span class="block text-xs text-stone-500">${[t.trade, t.owner].filter(Boolean).join(' · ') || 'no trade or owner yet'}</span></span>
+${t.status ? html`<span class="${t.status === 'in_progress' ? 'bg-teal-50 text-teal-700' : 'bg-violet-50 text-violet-700'} shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">${t.status === 'in_progress' ? 'in progress' : 'confirmed'}</span>` : ''}</li>`)}</ul>
+${rows.length > 6 ? html`<p class="mt-1 mb-0 text-xs text-stone-500">and ${rows.length - 6} more</p>` : ''}`
+      : html`<p class="m-0 text-[13px] text-stone-500">${empty}</p>`;
+    const steps: [boolean, string, string, string][] = [
+      [n('team') > 0, 'Add the team', `${base}/team#add`, 'who works on it; task alerts go to them'],
+      [st.some((x) => x.planned_start), 'Plan the stage dates', `${base}/stages`, 'brief to handover'],
+      [n('visits') > 0, 'Record the first site visit', `${base}/visits#add`, 'rooms, sizes and problems'],
+      [n('tasks') > 0, 'Add the order of work', `${base}/tasks`, 'start from the 31-step template'],
+      [n('drawings') > 0, 'Add the first drawing', `${base}/drawings#add`, 'and issue it for construction'],
+    ];
+    const todo = steps.filter(([ok]) => !ok).length;
+    const facts: [string, string][] = ([
+      ['Client', p.client_name], ['Type', p.project_type], ['Site', [p.site_address, p.city].filter(Boolean).join(', ')],
+      ['Carpet area', p.carpet_area_sqft ? `${Number(p.carpet_area_sqft)} sq ft` : ''], ['Budget', money(p.budget_amount)],
+      ['Start', p.start_date ? fmtDate(p.start_date) : ''], ['Handover', p.target_handover_date ? fmtDate(p.target_handover_date) : ''],
+    ] as [string, string][]).filter(([, v]) => v);
+    const chips: [string, string, number][] = [['visits', 'site visits', n('visits')], ['rooms', 'rooms', n('spaces')], ['measurements', 'measurements', n('measurements')],
+      ['tasks', 'tasks', n('tasks')], ['vendors', 'tasks with a vendor', n('vendors')], ['drawings', 'drawings', n('drawings')]];
     const later = PARTS.filter((part) => !part.href);
+
     const body = html`${projectBar(p)}${okBox(c.req.query('ok'))}
-<p class="small" style="margin-top:-6px">${facts.join(' · ') || 'No details yet.'} · <a href="${base}/edit">Edit details</a></p>
-${p.notes ? html`<p class="small muted" style="margin-top:-6px">${p.notes}</p>` : ''}
-<div class="now">
-<a class="tile" href="${base}/stages"><span class="small muted">Stage now</span><b>${st ? st.name : 'No plan yet'}</b>
-<span class="small muted">${st ? (st.status === 'in_progress' ? 'in progress' : 'next to start') : 'set dates on the Stages page'}</span></a>
-<div class="tile"><a href="${base}/tasks" class="small muted">Ready to start</a><b>${ready.rowCount}</b>${taskList(ready.rows)}</div>
-<div class="tile"><a href="${base}/tasks" class="small muted">Under way</a><b>${underWay.rowCount}</b>${taskList(underWay.rows)}</div>
-<a class="tile" href="${base}/problems"><span class="small muted">Open problems</span><b>${pr.n}</b>
-<span class="small ${Number(pr.bad) ? 'warn' : 'muted'}">${Number(pr.bad) ? `${pr.bad} high or critical` : 'none serious'}</span></a>
-</div>
-<h2>Sections</h2>
-<div class="parts">${built.map((part) => html`<a class="part" href="${base}/${part.href}"><div><span class="n">${part.n}</span> <b>${part.title}</b></div>
-<div class="small muted">${part.what}</div></a>`)}</div>
-<p class="small muted" style="margin-top:14px">Still to come: ${later.map((part, i) => html`${i ? ', ' : ''}${part.title}${i === 0 ? ' (next)' : ''}`)}.</p>`;
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+<div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
+<section class="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
+<div class="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 class="m-0 text-sm">Where the project is</h2><a href="${base}/stages" class="text-[13px]">Plan stages</a></div>
+${stepper}
+<div class="mt-4 flex items-center gap-3"><div class="h-2 flex-1 overflow-hidden rounded-full bg-stone-100"><div class="h-full rounded-full bg-brand-600" style="width:${pct}%"></div></div>
+<span class="text-[13px] whitespace-nowrap text-stone-600"><b class="text-stone-900">${done}</b> of ${total} tasks done</span></div>
+<div class="mt-3 flex flex-wrap gap-1.5">${chips.map(([href, label, v]) => html`<a href="${base}/${href}" class="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-[12px] text-stone-600 hover:border-stone-300 hover:no-underline"><b class="text-stone-900">${v}</b> ${v === 1 ? label.replace(/s\b/, '') : label}</a>`)}</div>
+</section>
+${todo ? html`<section class="rounded-xl border border-brand-100 bg-brand-50/60 p-4">
+<h2 class="m-0 mb-2 text-sm">Get started <span class="font-normal text-stone-500">· ${steps.length - todo} of ${steps.length} done</span></h2>
+<div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">${steps.filter(([ok]) => !ok).map(([, label, href, note]) => html`<a href="${href}" class="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-stone-900 hover:border-brand-500 hover:no-underline">
+<span class="size-5 shrink-0 rounded-full border-2 border-stone-300"></span><span><span class="block text-[13px] font-semibold">${label}</span><span class="block text-xs text-stone-500">${note}</span></span></a>`)}</div>
+${todo < steps.length ? html`<p class="mt-2 mb-0 text-xs text-stone-500">Done: ${steps.filter(([ok]) => ok).map(([, label]) => label.replace(/^(Add|Plan|Record) the /, '')).join(' · ')}</p>` : ''}</section>` : ''}
+<div class="grid gap-4 md:grid-cols-2">
+${panel(html`Ready to start <span class="font-normal text-stone-400">${ready.rowCount}</span>`, `${base}/tasks`, 'Board', taskRows(ready.rows, 'Nothing is ready: every open task waits on another.'))}
+${panel(html`Under way <span class="font-normal text-stone-400">${underWay.rowCount}</span>`, `${base}/tasks`, 'Board', taskRows(underWay.rows, 'Nothing has started yet.'))}
+</div></div>
+<div class="flex min-w-0 flex-col gap-4">
+${panel('Details', `${base}/edit`, 'Edit', html`${facts.length ? html`<dl class="text-[13px]">${facts.map(([k, v]) => html`<dt>${k}</dt><dd class="m-0 text-stone-900">${v}</dd>`)}</dl>` : html`<p class="m-0 text-[13px] text-stone-500">No details yet.</p>`}
+${p.notes ? html`<p class="mt-2 mb-0 text-[13px] text-stone-600">${p.notes}</p>` : ''}`)}
+${panel(html`Open problems <span class="font-normal text-stone-400">${n('observations')}</span>`, `${base}/problems`, 'All', problems.rowCount
+  ? html`<ul class="m-0 list-none space-y-2 p-0">${problems.rows.map((o) => html`<li class="flex items-start gap-2 text-[13px]"><span class="${SEV[o.severity] ?? 'bg-stone-100'} shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold">${o.severity}</span>
+<span>${o.description}${o.room ? html` <span class="text-stone-500">· ${o.room}</span>` : ''}</span></li>`)}</ul>`
+  : html`<p class="m-0 text-[13px] text-stone-500">None open.</p>`)}
+${panel(html`Team <span class="font-normal text-stone-400">${team.rowCount}</span>`, `${base}/team`, 'Manage', team.rowCount
+  ? html`<ul class="m-0 list-none space-y-2 p-0">${team.rows.map((m) => html`<li class="flex items-center gap-2.5"><span class="grid size-8 shrink-0 place-items-center rounded-full bg-stone-100 text-xs font-bold text-stone-600">${initials(m.full_name)}</span>
+<span class="min-w-0 flex-1 truncate text-[13px] font-medium">${m.full_name}</span><span class="${ROLE[m.project_role] ?? 'bg-stone-100'} rounded-full px-2 py-0.5 text-[11px] font-semibold">${m.project_role.replaceAll('_', ' ')}</span></li>`)}</ul>`
+  : html`<p class="m-0 text-[13px] text-stone-500">Nobody yet. <a href="${base}/team#add">Add someone</a></p>`)}
+</div></div>
+<p class="mt-4 text-xs text-stone-500">Still to come: ${later.map((part, i) => html`${i ? ', ' : ''}${part.title}${i === 0 ? ' (next)' : ''}`)}.</p>`;
     return c.html(page(p.code, 'projects', body));
   });
 

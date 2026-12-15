@@ -6,7 +6,7 @@ import type pg from 'pg';
 import { allowed } from '../scripts/lib/vocab.ts';
 import { type Form, type Row, findProject, str, tx } from './data.ts';
 import { vocabOf } from './intake-web.ts';
-import { dbMessage, errorBox, fmtTime, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const STATUS_TEXT: Record<string, string> = {
@@ -83,21 +83,19 @@ ${textarea('notes', 'Notes', f.notes)}`;
     const behind = rows.filter((r) => r.gfc_code && r.latest_code !== r.gfc_code).length;
     const l = await lists(p);
     const f: Form = keep ?? { discipline: 'interior', first_revision: 'R0' };
-    const body = html`${CSS}${crumbs(p)}<h1>Drawings</h1>${okBox(c.req.query('ok'))}${errorBox(error ?? c.req.query('err'))}
-<p class="muted">The drawing register. Site works only from the revision marked <b>GFC</b> (Good for Construction): one per drawing,
-and issuing a newer one marks the old one superseded.</p>
+    const body = html`${CSS}${crumbs(p)}<h1>Drawings</h1>${okBox(c.req.query('ok'))}${keep ? '' : errorBox(error ?? c.req.query('err'))}
+${toolbar(html`Site works only from the revision marked <b>GFC</b> (Good for Construction): one per drawing; issuing a newer one supersedes the old.`, addButton('Add a drawing'))}
 ${rows.length ? html`<p class="small">${rows.length} drawing${rows.length === 1 ? '' : 's'} · ${onSite} issued for construction${behind ? html` · <span class="behind">${behind} with a newer revision not yet on site</span>` : ''}</p>
 <table><tr><th>Number</th><th>Title</th><th>Discipline</th><th>Room</th><th>On site (GFC)</th><th>Latest revision</th><th>Revisions</th></tr>
 ${rows.map((r) => html`<tr><td><a href="${base(p)}/drawings/${r.id}"><b>${r.number}</b></a></td><td>${r.title}</td><td>${words(r.discipline)}</td><td>${r.room ?? ''}</td>
 <td>${r.gfc_code ? html`<b>${r.gfc_code}</b> <span class="small muted">${fmtTime(r.gfc_issued_at)}</span>` : html`<span class="muted small">none issued</span>`}</td>
 <td>${r.latest_code ? html`${r.latest_code} ${pill(r.latest_status)}${r.gfc_code && r.latest_code !== r.gfc_code ? html` <span class="small behind">not on site yet</span>` : ''}` : html`<span class="muted small">no revisions</span>`}</td>
 <td>${r.revisions}</td></tr>`)}</table>` : html`<p class="muted">No drawings yet.</p>`}
-<h2>Add a drawing</h2>
-<form method="post" action="${base(p)}/drawings" class="grid card">${drawingFields(l, f)}
+${addDialog('Add a drawing', html`${keep ? errorBox(error) : ''}<form method="post" action="${base(p)}/drawings" class="grid card">${drawingFields(l, f)}
 ${input('first_revision', 'First revision', f.first_revision, { placeholder: 'R0 (leave blank to add revisions later)' })}
 ${select('prepared_by_person_id', 'Prepared by', l.team, f.prepared_by_person_id, { blank: '' })}
 <div><button>Add drawing</button> <span class="small muted">the first revision starts as a draft</span></div></form>
-<p class="small muted">The drawing files themselves (PDF, DWG) attach once file storage is built.</p>`;
+<p class="small muted">The drawing files themselves (PDF, DWG) attach once file storage is built.</p>`, !!keep)}`;
     return c.html(page(`Drawings ${p.code}`, 'projects', body));
   }
 

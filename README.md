@@ -72,6 +72,8 @@ Every project screen has the same menu (Overview, Team, Stages, Site visits, Roo
 
 `npm run web -- --test` runs it on the test database.
 
+The look is Tailwind CSS: `web/styles.css` is built to `web/public/app.css` (not in git) by `npm run css`, which `npm run web` runs first. Every "add" form opens as a pop-up from a button (and from the **+ Add** menu on each project).
+
 ## Getting data in
 
 First add the project (once):

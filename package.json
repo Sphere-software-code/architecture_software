@@ -16,7 +16,8 @@
     "import-excel": "node --env-file-if-exists=.env scripts/import-excel.ts",
     "paste": "node --env-file-if-exists=.env scripts/paste.ts",
     "add-project": "node --env-file-if-exists=.env scripts/add-project.ts",
-    "web": "node --env-file-if-exists=.env web/server.ts"
+    "web": "npm run --silent css && node --env-file-if-exists=.env web/server.ts",
+    "css": "tailwindcss -i web/styles.css -o web/public/app.css --minify"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.12",
@@ -25,8 +26,10 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }
 }
