@@ -166,7 +166,7 @@ ${addDialog('New project', await projectForm({}, '/projects', 'Add project'), !r
       done: 'bg-brand-600 text-white', skipped: 'bg-stone-300 text-white', in_progress: 'bg-white text-brand-700 ring-2 ring-brand-600',
       not_started: 'bg-stone-100 text-stone-500 ring-1 ring-stone-200',
     };
-    const stepper = html`<ol class="m-0 flex list-none overflow-x-auto p-0 pb-1">${st.map((x, i) => html`<li class="relative flex min-w-[74px] flex-1 flex-col items-center text-center">
+    const stepper = html`<ol class="m-0 flex list-none overflow-x-auto p-0 pb-1">${st.map((x, i) => html`<li class="relative flex min-w-[60px] flex-1 flex-col items-center text-center">
 ${i ? html`<span class="${finished(st[i - 1]) ? 'bg-brand-600' : 'bg-stone-200'} absolute top-3 right-1/2 -left-1/2 h-0.5"></span>` : ''}
 <span class="${DOT[x.status ?? 'not_started']} relative z-10 grid size-6 place-items-center rounded-full text-[11px] font-bold">${finished(x) ? '✓' : i + 1}</span>
 <span class="${x.status === 'in_progress' ? 'font-semibold text-stone-900' : 'text-stone-500'} mt-1.5 px-1 text-[11.5px] leading-tight">${x.name}</span></li>`)}</ol>`;

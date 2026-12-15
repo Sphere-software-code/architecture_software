@@ -32,15 +32,14 @@ export function page(title: string, active: string, body: Html | string): Html {
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
-<body class="min-h-screen font-sans">
-<header class="sticky top-0 z-40 bg-stone-900 shadow-sm">
-<div class="mx-auto flex h-12 max-w-[1400px] items-center gap-1 px-3 sm:px-5">
-<a href="/projects" class="mr-3 flex items-center gap-2 font-semibold text-white hover:no-underline">
-<span class="grid size-7 place-items-center rounded-md bg-brand-600">${LOGO}</span><span class="hidden sm:inline">Architecture software</span></a>
-${nav.map(([href, label, key]) => html`<a href="${href}" class="${key === active ? 'bg-stone-700 text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white'} flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium hover:no-underline">${icon(key)}${label}</a>`)}
-<span class="ml-auto hidden text-xs text-stone-500 md:inline">Studio only · private</span>
-</div></header>
-<main class="mx-auto max-w-[1400px] px-3 py-4 sm:px-5 sm:py-5">${body}</main>
+<body class="min-h-screen font-sans md:flex md:bg-[linear-gradient(to_right,var(--color-stone-900)_13rem,var(--color-stone-100)_13rem)]">
+<aside class="sticky top-0 z-40 flex items-center gap-1 bg-stone-900 px-3 py-2 md:h-screen md:w-52 md:shrink-0 md:flex-col md:items-stretch md:gap-0.5 md:px-3 md:py-4">
+<a href="/projects" class="mr-2 flex items-center gap-2 px-1 font-semibold leading-tight text-white hover:no-underline md:mr-0 md:mb-5">
+<span class="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600">${LOGO}</span><span class="hidden text-[13px] md:inline">Architecture<br>software</span></a>
+${nav.map(([href, label, key]) => html`<a href="${href}" ${key === active ? raw('aria-current="page"') : ''} class="${key === active ? 'bg-stone-800 text-white md:shadow-[inset_3px_0_0_var(--color-brand-500)]' : 'text-stone-400 hover:bg-stone-800/60 hover:text-white'} flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium hover:no-underline">${icon(key)}${label}</a>`)}
+<span class="mt-auto hidden px-1 text-xs text-stone-500 md:block">Studio only · private</span>
+</aside>
+<main class="min-w-0 flex-1 px-3 py-4 sm:px-6 sm:py-5"><div class="mx-auto max-w-[1300px]">${body}</div></main>
 <script>${raw(UI_JS)}</script></body></html>`;
 }
 
