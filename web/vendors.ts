@@ -2,14 +2,22 @@
 // for, and whether they design, supply, install or maintain), and putting vendors on a project's tasks.
 // The database refuses a vendor on a task whose trade they are not set up for.
 import { Hono, type Context } from 'hono';
-import { html } from 'hono/html';
+import { html, raw } from 'hono/html';
 import type pg from 'pg';
 import { type Form, type Row, findProject, str } from './data.ts';
-import { addButton, addDialog, dbMessage, errorBox, input, okBox, page, select, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, dbMessage, errorBox, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const DOES = ['design', 'supply', 'install', 'maintain'] as const;
 const doesText = (r: Row) => DOES.filter((d) => r[`does_${d}`]).join(', ');
 const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}${url.includes('?') ? '&' : '?'}${kind}=${encodeURIComponent(msg)}`;
+/** Vendor pop-up: lists only vendors set up for the chosen task's trade; a row's "+ Vendor" opens it on that task. */
+const PICK_JS = `{const d=document.getElementById('add');if(d){const ts=d.querySelector('[name=task_no]'),vs=d.querySelector('[name=vendor_id]'),none=d.querySelector('[data-none]'),hint=d.querySelector('[data-hint]');
+const sync=()=>{const o=ts.selectedOptions[0],tr=o?o.dataset.trade:'';let n=0;
+for(const v of vs.options){if(!v.value)continue;const ok=!tr||(' '+v.dataset.trades+' ').includes(' '+tr+' ');v.hidden=!ok;v.disabled=!ok;if(ok)n++}
+if(vs.selectedOptions[0]&&vs.selectedOptions[0].disabled)vs.value='';
+none.hidden=n>0;none.querySelector('b').textContent=o?o.dataset.tradeName:'';hint.textContent=tr?'Only vendors set up for '+o.dataset.tradeName+' are listed.':'This task has no trade, so any vendor can go on it.';};
+ts.addEventListener('change',sync);sync();
+for(const b of document.querySelectorAll('[data-task]'))b.addEventListener('click',()=>{ts.value=b.dataset.task;sync();d.showModal();vs.focus()});}}`;
 const ROLE_TEXT: Record<string, string> = { doer: 'does it', checker: 'checks it', approver: 'approves it' };
 
 /** Vendor choices for a task: those set up for its trade first, the rest after (the database will refuse them). */
@@ -202,38 +210,75 @@ export function addProjectVendorRoutes(app: Hono, pool: pg.Pool): void {
   };
 
   app.get('/:code/vendors', withProject(async (c, p) => {
-    const tasks = (await pool.query(`
+    const all = (await pool.query(`
       SELECT k.id, k.task_no, k.name, k.status, k.trade_id, t.name AS trade,
              (SELECT json_agg(json_build_object('id', tp.id, 'vendor_id', v.id, 'name', v.name, 'role', tp.role) ORDER BY tp.role, v.name)
                 FROM task_participant tp JOIN vendor v ON v.id = tp.vendor_id WHERE tp.task_id = k.id) AS vendors
         FROM task k LEFT JOIN trade t ON t.id = k.trade_id
        WHERE k.project_id = $1 AND k.status <> 'cancelled' ORDER BY k.task_no`, [p.id])).rows as Row[];
+    const vendors = (await pool.query(`
+      SELECT v.id, v.name, v.city, coalesce(string_agg(vt.trade_id::text, ' '), '') AS trades
+        FROM vendor v LEFT JOIN vendor_trade vt ON vt.vendor_id = v.id
+       WHERE v.is_active GROUP BY v.id ORDER BY v.name`)).rows as Row[];
     const url = `${base(p)}/vendors`;
-    const options = new Map<number | null, Html>();
-    for (const t of tasks) if (!options.has(t.trade_id)) options.set(t.trade_id, await vendorOptions(pool, t.trade_id));
-    const withVendor = tasks.filter((t) => t.vendors).length;
-    const needs = tasks.filter((t) => t.trade_id && !t.vendors && !['done', 'verified'].includes(t.status));
+    const needsOne = (t: Row) => t.trade_id && !t.vendors && !['done', 'verified'].includes(t.status);
+    const withVendor = all.filter((t) => t.vendors).length;
+    const need = all.filter(needsOne).length;
+    const asked = c.req.query('show') ?? '';
+    const show = ['need', 'has', 'all'].includes(asked) ? asked : need ? 'need' : 'all';
+    const tasks = show === 'need' ? all.filter(needsOne) : show === 'has' ? all.filter((t) => t.vendors) : all;
+    const filter = (key: string, label: string, n: number) => html`<a href="${url}?show=${key}"
+ class="${key === show ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-300'} rounded-full border px-3 py-1 text-[13px] font-medium hover:no-underline">${label} <span class="opacity-60">${n}</span></a>`;
+    const ROLE_CHIP: Record<string, string> = { doer: 'bg-brand-50 text-brand-800', checker: 'bg-sky-50 text-sky-800', approver: 'bg-violet-50 text-violet-800' };
+
+    const form = html`<form method="post" action="${url}" class="flex flex-col gap-3">
+<label><span class="lbl">Task</span><select name="task_no" required>${all.map((t) => html`<option value="${t.task_no}" data-trade="${t.trade_id ?? ''}" data-trade-name="${t.trade ?? ''}">#${t.task_no} ${t.name}${t.trade ? ` · ${t.trade}` : ''}</option>`)}</select></label>
+<label><span class="lbl">Vendor</span><select name="vendor_id" required><option value="">Pick a vendor</option>${vendors.map((v) => html`<option value="${v.id}" data-trades="${v.trades}">${v.name}${v.city ? ` (${v.city})` : ''}</option>`)}</select>
+<span class="text-xs font-normal text-stone-500" data-hint>Only vendors set up for the task's trade are listed.</span></label>
+<p class="err m-0" data-none hidden>No vendor is set up for <b></b> yet. Set one up on the <a href="/vendors">Vendors</a> page first.</p>
+<fieldset class="m-0 border-0 p-0"><legend class="mb-1 text-[13px] font-medium text-stone-700">What they do on it</legend>
+<div class="flex flex-wrap gap-2">${(['doer', 'checker', 'approver'] as const).map((r, i) => html`<label class="cursor-pointer flex-row items-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-2 font-medium has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50">
+<input type="radio" name="role" value="${r}" ${i === 0 ? 'checked' : ''}>${ROLE_TEXT[r]}</label>`)}</div></fieldset>
+<div><button>Put on the task</button></div></form>`;
 
     const body = html`${projectBar(p)}
 <h1>Vendors on tasks</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
-<div class="card small"><b>Rules the database keeps</b><ul style="margin:6px 0 0;padding-left:18px">
+${all.length ? html`${toolbar(html`<b class="text-stone-900">${withVendor}</b> of ${all.length} tasks have a vendor${need ? html` · <b class="text-amber-700">${need}</b> unfinished still need one` : ''}`, addButton('Put a vendor on a task'))}
+<div class="mb-3 flex flex-wrap gap-1.5">${filter('need', 'Need a vendor', need)}${filter('has', 'Have a vendor', withVendor)}${filter('all', 'All tasks', all.length)}</div>
+${tasks.length ? html`<table><tr><th class="w-12">#</th><th>Task</th><th>Trade</th><th>Vendors on it</th><th></th></tr>
+${tasks.map((t) => html`<tr><td class="text-stone-400">${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a> <span class="text-xs text-stone-500">${t.status.replaceAll('_', ' ')}</span></td>
+<td class="text-[13px]">${t.trade ?? html`<span class="text-stone-400">no trade</span>`}</td>
+<td><div class="flex flex-wrap gap-1.5">${(t.vendors as Row[] | null ?? []).map((v) => html`<span class="${ROLE_CHIP[v.role] ?? 'bg-stone-100'} inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-semibold">
+<a href="/vendors/${v.vendor_id}" class="text-inherit">${v.name}</a><span class="font-normal opacity-75">${ROLE_TEXT[v.role]}</span>
+<form method="post" action="${base(p)}/tasks/${t.task_no}/vendors/${v.id}/remove" class="inline"><input type="hidden" name="back" value="${url}?show=${show}">
+<button class="grid size-5 min-h-0 place-items-center rounded-full border-0 bg-transparent p-0 text-sm leading-none text-current shadow-none hover:bg-black/10" title="Take ${v.name} off this task" aria-label="Take ${v.name} off this task">×</button></form></span>`)}
+${t.vendors ? '' : html`<span class="text-[13px] ${needsOne(t) ? 'text-amber-700' : 'text-stone-400'}">${needsOne(t) ? 'needs a vendor' : 'none'}</span>`}</div></td>
+<td class="text-right"><button type="button" class="light" data-task="${t.task_no}">+ Vendor</button></td></tr>`)}</table>`
+  : html`<p class="text-stone-500">${show === 'need' ? 'Every unfinished task with a trade has a vendor.' : 'No task has a vendor yet.'}</p>`}`
+  : html`<p class="muted">No tasks yet: add them on the <a href="${base(p)}/tasks">Tasks</a> page first.</p>`}
+<details class="box small mt-4"><summary>Rules the database keeps</summary><ul>
 <li>A vendor can only be put on a task whose trade they are set up for (on the <a href="/vendors">Vendors</a> page).</li>
 <li>A task's trade can't be changed to one its vendors don't have.</li>
-<li>A vendor's trade can't be removed while they are on an unfinished task of that trade.</li></ul></div>
-${tasks.length ? html`<p class="muted">${withVendor} of ${tasks.length} tasks have a vendor.${needs.length ? ` ${needs.length} unfinished tasks with a trade still have none.` : ''}</p>
-<table><tr><th>#</th><th>Task</th><th>Trade</th><th>Vendors</th><th>Put a vendor on it</th></tr>
-${tasks.map((t) => html`<tr><td>${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a> <span class="small muted">${t.status.replaceAll('_', ' ')}</span></td>
-<td class="small">${t.trade ?? html`<span class="muted">none</span>`}</td>
-<td>${(t.vendors as Row[] | null ?? []).map((v) => html`<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><a href="/vendors/${v.vendor_id}">${v.name}</a>
-<span class="small muted">${ROLE_TEXT[v.role]}</span><form method="post" action="${base(p)}/tasks/${t.task_no}/vendors/${v.id}/remove"><input type="hidden" name="back" value="${url}">
-<button class="btn light small" style="padding:2px 8px">×</button></form></div>`)}</td>
-<td><form method="post" action="${base(p)}/tasks/${t.task_no}/vendors" style="display:flex;gap:6px"><input type="hidden" name="back" value="${url}">
-<select name="vendor_id" style="max-width:230px">${options.get(t.trade_id)}</select>
-<select name="role" style="width:110px"><option value="doer">does it</option><option value="checker">checks it</option><option value="approver">approves it</option></select>
-<button class="btn light">Add</button></form></td></tr>`)}</table>`
-  : html`<p class="muted">No tasks yet: add them on the <a href="${base(p)}/tasks">Tasks</a> page first.</p>`}
-<p class="small">Vendor missing? Add them on <a href="/vendors">Vendors</a>.</p>`;
+<li>A vendor's trade can't be removed while they are on an unfinished task of that trade.</li></ul></details>
+<p class="small muted">Vendor missing? Add them on <a href="/vendors">Vendors</a>.</p>
+${all.length ? addDialog('Put a vendor on a task', form) : ''}
+<script>${raw(PICK_JS)}</script>`;
     return c.html(page(`Vendors ${p.code}`, 'projects', body));
+  }));
+
+  app.post('/:code/vendors', withProject(async (c, p) => {
+    const f = (await c.req.parseBody()) as Form;
+    const back = `${base(p)}/vendors`;
+    if (!f.task_no || !f.vendor_id) return c.redirect(say(back, 'err', 'Pick a task and a vendor.'));
+    try {
+      const r = await pool.query(`INSERT INTO task_participant (project_id, task_id, role, vendor_id)
+        SELECT $1, id, $3, $4 FROM task WHERE project_id = $1 AND task_no = $2
+        RETURNING (SELECT name FROM vendor WHERE id = $4) AS name`, [p.id, f.task_no, f.role || 'doer', f.vendor_id]);
+      if (!r.rowCount) return c.redirect(say(back, 'err', `No task #${f.task_no} on this project.`));
+      return c.redirect(say(back, 'ok', `${r.rows[0].name} put on #${f.task_no} (${ROLE_TEXT[f.role || 'doer'] ?? f.role}).`));
+    } catch (e) {
+      return c.redirect(say(back, 'err', `Not added. ${vendorError(e)}`));
+    }
   }));
 
   const backTo = (p: Row, f: Form, no: string) => (f.back?.startsWith(base(p)) ? f.back : `${base(p)}/tasks/${no}`);
