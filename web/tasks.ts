@@ -73,6 +73,9 @@ const CSS = html`<style>
 .drag-waiting .col[data-started] .refuse{display:block}
 .drag-waiting .col[data-started]{background:#fbe9e7}
 .cancel-zone{margin-top:10px;min-height:44px}
+.prereq-pick{max-height:220px;overflow-y:auto;border:1px solid #c9c9c4;border-radius:6px;background:#fff;padding:6px 10px;columns:2 300px;margin-top:4px}
+.prereq-pick label{flex-direction:row;align-items:baseline;gap:6px;font-size:14px;color:#1d1d1f;padding:2px 0;break-inside:avoid}
+.prereq-pick input{width:auto}
 .st{font-size:12px;padding:1px 8px;border-radius:10px;background:#eee;white-space:nowrap}
 .st.ready{background:#e3f0ff;color:#174a8b}.st.waiting{background:#fff1c2;color:#6b5300}.st.confirmed{background:#ece3ff;color:#4a2a8b}
 .st.in_progress{background:#dff3e4;color:#1d5e22}.st.done,.st.verified{background:#1d5e22;color:#fff}.st.cancelled{background:#ddd;color:#666}
@@ -190,7 +193,11 @@ ${s.used ? html`<p class="small" style="margin:8px 0 0">Already added to this pr
   : html`<form method="post" action="${base(p)}/tasks/from-template" style="margin-top:8px"><input type="hidden" name="set" value="${s.code}">
 <button>Add these ${s.steps} steps with their order</button> <span class="small muted">numbers continue after any tasks already here</span></form>`}</div>`)}
 <h2>Add a task</h2>
-<form method="post" action="${base(p)}/tasks" class="grid card">${await taskFields(p.id, {}, false)}<div><button>Add task</button></div></form>`;
+<form method="post" action="${base(p)}/tasks" class="grid card">${await taskFields(p.id, {}, false)}
+${tasks.length ? html`<div style="grid-column:1/-1"><span class="small">Waits on <span class="muted">(tick the tasks that must finish first)</span></span>
+<div class="prereq-pick">${[...tasks].sort((a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled') || a.task_no - b.task_no).map((t) => html`<label>
+<input type="checkbox" name="waits_on" value="${t.task_no}"> #${t.task_no} ${t.name} <span class="muted">(${STATUS_TEXT[t.status]})</span></label>`)}</div></div>` : ''}
+<div><button>Add task</button></div></form>`;
     return c.html(page(`Tasks ${p.code}`, 'projects', body));
   }));
 
@@ -205,12 +212,20 @@ ${s.used ? html`<p class="small" style="margin:8px 0 0">Already added to this pr
   }));
 
   app.post('/:code/tasks', withProject(async (c, p) => {
-    const f = (await c.req.parseBody()) as Form;
+    const body = await c.req.parseBody({ all: true });
+    const f = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, Array.isArray(v) ? String(v[0]) : String(v)])) as Form;
+    const waitsOn = [body.waits_on ?? []].flat().map(Number).filter((x) => x > 0);
     try {
-      const no = (await pool.query(`INSERT INTO task (project_id, name, stage_id, trade_id, space_id, owner_person_id, planned_start, planned_end, description)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING task_no`,
-        [p.id, str(f, 'name'), n(f, 'stage_id'), n(f, 'trade_id'), n(f, 'space_id'), n(f, 'owner_person_id'), str(f, 'planned_start'), str(f, 'planned_end'), str(f, 'description')])).rows[0].task_no;
-      return c.redirect(say(`${base(p)}/tasks/${no}`, 'ok', `Task #${no} added. Give it its prerequisites below.`));
+      const no = await tx(pool, async (db) => {
+        const t = (await db.query(`INSERT INTO task (project_id, name, stage_id, trade_id, space_id, owner_person_id, planned_start, planned_end, description)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, task_no`,
+          [p.id, str(f, 'name'), n(f, 'stage_id'), n(f, 'trade_id'), n(f, 'space_id'), n(f, 'owner_person_id'), str(f, 'planned_start'), str(f, 'planned_end'), str(f, 'description')])).rows[0];
+        if (waitsOn.length) await db.query(`INSERT INTO task_dependency (project_id, task_id, depends_on_task_id)
+          SELECT $1, $2, id FROM task WHERE project_id = $1 AND task_no = ANY ($3::int[])`, [p.id, t.id, waitsOn]);
+        return t.task_no as number;
+      });
+      const waits = waitsOn.length ? ` It waits on ${waitsOn.sort((a, b) => a - b).map((x) => `#${x}`).join(', ')}.` : ' It waits on nothing, so it can start any time.';
+      return c.redirect(say(`${base(p)}/tasks/${no}`, 'ok', `Task #${no} added.${waits}`));
     } catch (e) {
       return c.redirect(say(`${base(p)}/tasks`, 'err', dbMessage(e)));
     }

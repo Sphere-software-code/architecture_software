@@ -112,6 +112,10 @@ export function dbMessage(e: unknown): string {
   }
   if (err.code === '23505') return err.constraint ? `That already exists (${err.constraint}).` : (err.message ?? 'That already exists.');
   if (err.code === '23514' && err.constraint) return `A value is not allowed (${err.constraint}).`;
+  if (err.code === '23502') {
+    const col = (e as { column?: string }).column ?? 'a required field';
+    return col === 'name' || col === 'full_name' ? 'A name is needed.' : `Fill in ${col.replaceAll('_', ' ')}.`;
+  }
   if (err.code === '22007' || err.code === '22008') return 'A date is not valid.';
   if (err.code === '22P02') return 'A number is not valid.';
   return err.message ?? String(e);
