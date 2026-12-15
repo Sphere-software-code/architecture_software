@@ -14,11 +14,10 @@ Reference lists live in `seeds/`. The ER diagram is in [ER.md](ER.md).
 | Every project-scoped table has `project_id` and `UNIQUE (project_id, id)` | Other project rows point at it with a **composite FK** `(project_id, x_id)`, so a row can never be linked to another project's room, task, drawing or file. |
 | `created_at` everywhere, `updated_at` (set by a trigger) on rows that get edited | Basic history; the full history of task status changes goes to `activity_log`. |
 | `intake_batch_id` on rows that can be imported | Every imported row can be traced back to the raw text or file it came from. |
-| Who did something: `SET LOCAL app.person_id = '<id>'` inside the transaction | Lets triggers record the actor without an app server (used from Phase 2). |
+| Who did something: `SET LOCAL app.person_id = '<id>'` inside the transaction | Lets triggers record the actor without an app server.  |
 
-The "same project" composite keys (Phase 2, rule 1) are built into the tables already, since adding
-them later would have meant rewriting every foreign key. The other order-of-work rules (task gating,
-cycles, vendor trade check, one IFC per drawing, notifications, activity log) come in Phase 2.
+The "same project" composite keys (rule 1) are built into the tables, and the order-of-work rules
+are triggers and functions in `migrations/002_order_of_work_rules.sql`: see [Rules](#rules-enforced-in-the-database) at the end.
 
 ---
 
@@ -200,7 +199,7 @@ A drawing sheet as a lasting thing: `number` ('E-02', unique in the project), `t
 Each issue of a drawing. `revision_code` ('P1', 'R0', 'R1') is unique per drawing.
 `status`: `draft`, `for_review`, `approved`, `issued_for_construction`, `superseded`.
 `file_id` points at the file for that revision; `issued_at`, `change_note`, `prepared_by_person_id`.
-(Phase 2 adds: only one `issued_for_construction` revision per drawing.)
+Only one revision per drawing can be `issued_for_construction` (rule 6).
 
 ## BOQ
 
@@ -224,7 +223,7 @@ Vendor quotes against BOQ lines are not modelled yet (a `quote` table fits here 
 ## Tasks
 
 ### task_template_set
-A named set of reusable templates, e.g. `residential_interior` (seeded in Phase 2).
+A named set of reusable templates, e.g. `residential_interior` (seeds/003).
 
 ### task_template
 One reusable step: `step_no` (unique in the set), `name`, `description`, `stage_id`, `trade_id`
@@ -232,17 +231,17 @@ One reusable step: `step_no` (unique in the set), `name`, `description`, `stage_
 
 ### task_template_dependency
 "Template A needs template B finished first". Both ends must be in the same template set (composite FK
-on `(template_set, id)`). No self-dependency. (Phase 2 adds the cycle check.)
+on `(template_set, id)`). No self-dependency, no cycles (rule 3).
 
 ### task
 A piece of work on one project.
 
 | Field | Notes |
 |---|---|
-| task_no | human number in the project ('task 5'), unique in the project |
+| task_no | human number in the project ('task 5'), unique in the project; left out, it becomes the next number |
 | name, description | |
 | status | `planned`, `confirmed`, `in_progress`, `done`, `verified`, `cancelled` |
-| stage_id, trade_id | the trade decides which vendors may be assigned (Phase 2) |
+| stage_id, trade_id | the trade decides which vendors may be assigned (rule 4) |
 | space_id | optional: a room-specific task |
 | owner_person_id | the studio person responsible; must be a project member; gets the "you're unblocked" notification |
 | task_template_id | which template it was copied from |
@@ -250,7 +249,7 @@ A piece of work on one project.
 
 ### task_dependency
 "`task_id` can't start until `depends_on_task_id` is finished". Both tasks must be in the same project
-(composite FKs on `(project_id, id)`). No self-dependency. (Phase 2 adds: gating, cycle check, notifications.)
+(composite FKs on `(project_id, id)`). No self-dependency, no cycles, and see rule 2.
 
 ### task_participant
 Who does, checks or approves a task: `role` is `doer`, `checker` or `approver`, and exactly one of
@@ -307,7 +306,59 @@ Rows that carry `intake_batch_id`: `vendor`, `space`, `site_visit`, `measurement
 
 ### activity_log
 Append-only history: `entity_type` + `entity_id` (which row), `action`, `old_value` / `new_value` (jsonb),
-`actor_person_id` (from `app.person_id`), `db_user`, `occurred_at`. Phase 2 makes every task status change land here.
+`actor_person_id` (from `app.person_id`), `db_user`, `occurred_at`. Every task creation and status change lands here (rule 7).
 
 ### schema_migration
 Created by `scripts/migrate.ts`: which migration files have run, with a checksum so an applied file can't be quietly edited.
+
+---
+
+## Rules enforced in the database
+
+All in `migrations/002_order_of_work_rules.sql`. Errors are raised with readable messages that name the tasks,
+vendors or drawings involved, so a script or UI can show them as they are.
+
+| # | Rule | How |
+|---|---|---|
+| 1 | A row can only link to rows of its own project (a measurement can't use another project's room; a dependency can't join two projects' tasks) | composite FKs on `(project_id, id)` (in 001) |
+| 2 | A task can't move to `confirmed`, `in_progress`, `done` or `verified` while any prerequisite is not `done`, `verified` or `cancelled`. Error: `Task #6 AC first fix ... cannot move to confirmed: waiting on #5 Electrical first fix ... (planned)` | trigger `task_status_gate` |
+| 2b | An unfinished prerequisite can't be added to a task that is already past `planned` | trigger `task_dependency_check` |
+| 2c | A finished task can't be reopened while a task that depends on it has started (otherwise rule 2 would be quietly broken); add a new task such as a snag fix instead | trigger `task_status_gate` |
+| 3 | No dependency cycles, between tasks and between templates; the error spells out the loop | triggers `task_dependency_check`, `task_template_dependency_check` (with a per-project lock so two sessions can't each add half a loop) |
+| 4 | A vendor on a task (`task_participant`) must have the task's trade in `vendor_trade`. The same check runs when a task's trade changes, and a vendor's trade can't be removed while they are on an open task of that trade. Tasks with no trade accept any vendor. | triggers `task_participant_vendor_check`, `task_trade_change_check`, `vendor_trade_removal_check` |
+| 5 | When a task becomes `done`, `verified` or `cancelled`, every `planned` task it was holding up that now has nothing left to wait on gets a `task_unblocked` notification for its owner; with no owner, the project's current project leads are told | trigger `task_notify_unblocked` |
+| 6 | Only one `issued_for_construction` revision per drawing. `SELECT issue_for_construction(<revision id>)` issues a revision and marks the old IFC `superseded` in one step | partial unique index `drawing_revision_one_ifc` + trigger for the message |
+| 7 | Every task creation and status change is written to `activity_log`, with the actor from `app.person_id` | triggers `task_log_created`, `task_log_status_change` |
+| 8 | `SELECT create_tasks_from_templates(<project id>, 'residential_interior')` copies a template set's steps and prerequisites into a project; numbers continue after existing tasks; refuses to copy the same set twice | function |
+
+Also: `task_no` can be left out (next number in the project), and `done_at` / `verified_at` are filled in
+when a task reaches those statuses.
+
+**View `task_board`**: one row per task with its trade, stage, owner, `waiting_on` (unfinished prerequisites),
+`ready_to_start`, and the people and vendors on it.
+
+### Template set `residential_interior` (seeds/003)
+
+| Step | Task | Needs |
+|---|---|---|
+| 1 | Site survey & measurement | |
+| 2 | Demolition | 1 |
+| 3 | Civil changes (walls, chasing) | 2 |
+| 4 | Plumbing first fix (concealed) | 3 |
+| 5 | Electrical first fix (conduits, wiring, points, DB) | 3 |
+| 6 | AC first fix (copper piping, drain) | 5 |
+| 7 | Waterproofing wet areas | 4 |
+| 8 | Flooring & wall tiling | 4, 5, 7 |
+| 9 | False ceiling | 5, 6 |
+| 10 | Carpentry / modular furniture | 5, 8 |
+| 11 | Painting | 9, 10 |
+| 12 | Electrical final fix (switches, lights) | 11 |
+| 13 | AC units install + commissioning | 6, 11 |
+| 14 | Sanitary fixtures | 8, 11 |
+| 15 | Curtains & blinds | 11 |
+| 16 | Deep clean | 12, 13, 14, 15 |
+| 17 | Snag list & fixes | 16 |
+| 18 | Handover | 17 |
+
+Services go in before ceilings and walls close, then boarding, then finishes. AC depends on electrical
+because Daikin's standard install excludes electrical work and the customer must provide the power point / MCB.

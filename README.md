@@ -3,14 +3,14 @@
 Project management for architecture and interior projects: site survey, measurements, vendors,
 drawings, BOQ and an order-of-work task plan. Postgres-first: the rules live in the database.
 
-No UI yet. Status: **Phase 1 (schema + docs)** done.
+No UI yet. Status: Phase 1 (schema + docs) and Phase 2 (order-of-work rules) done.
 
 ## Layout
 
 | Folder | What |
 |---|---|
 | `migrations/` | plain SQL, applied in filename order; never edit one that has run, add a new file |
-| `seeds/` | reference lists only (stages, trades, later task templates); idempotent; no project data |
+| `seeds/` | reference lists only (stages, trades, the `residential_interior` task templates); idempotent; no project data |
 | `scripts/` | Node + TypeScript (run directly by Node 24, no build step) |
 | `tests/` | `node:test` tests; every test runs in a transaction that is rolled back |
 | `docs/` | [SCHEMA.md](docs/SCHEMA.md) (every table and field), [ER.md](docs/ER.md) (Mermaid diagram) |
@@ -40,5 +40,8 @@ psql "$DATABASE_URL"
 Then for example `\dt`, `\d+ measurement`, `SELECT * FROM stage ORDER BY sort_order;`,
 `SELECT * FROM vendor_capability;`.
 
-To record who made a change (used by the Phase 2 activity log), start your transaction with
+To record who made a change in the activity log, start your transaction with
 `BEGIN; SET LOCAL app.person_id = '1';`.
+
+The rules the database enforces, and the task template set, are listed at the end of
+[SCHEMA.md](docs/SCHEMA.md#rules-enforced-in-the-database).
