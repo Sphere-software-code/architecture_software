@@ -117,7 +117,13 @@ export function projectBar(p: Record<string, any>, extra?: Html | string): Html 
   ];
   const can = adds.filter(([, , , ok]) => ok);
   const tabs = TABS.filter(([k]) => a.tabs.includes(k));
-  const counts: Record<string, number> = { tasks: Number(p.ready_tasks ?? 0), problems: Number(p.open_problems ?? 0) };
+  // The number on each tab is how many of that thing the project has (problems: the ones still open).
+  const counts: Record<string, string> = {
+    team: String(Number(p.n_team ?? 0)), stages: `${Number(p.stages_done ?? 0)}/${Number(p.stages_total ?? 0)}`,
+    visits: String(Number(p.n_visits ?? 0)), rooms: String(Number(p.n_rooms ?? 0)), problems: String(Number(p.open_problems ?? 0)),
+    tasks: String(Number(p.n_tasks ?? 0)), vendors: String(Number(p.n_vendors ?? 0)), drawings: String(Number(p.n_drawings ?? 0)),
+  };
+  const what: Record<string, string> = { team: 'on the team', stages: 'stages done', visits: 'visits', rooms: 'rooms', problems: 'open', tasks: 'tasks', vendors: 'vendors', drawings: 'drawings' };
   const facts = [p.project_type, p.carpet_area_sqft ? `${Number(p.carpet_area_sqft).toLocaleString('en-IN')} sq ft` : '',
     a.money && p.budget_amount ? `₹${Number(p.budget_amount).toLocaleString('en-IN')}` : ''].filter(Boolean);
   return html`<div class="pbar mb-6">
@@ -132,7 +138,7 @@ ${can.length ? html`<details class="relative" data-menu><summary class="btn list
 ${p.target_handover_date ? html`<span class="text-muted">Handover ${fmtDate(p.target_handover_date)}, ${inDays(p.target_handover_date)}</span>` : ''}</div>
 <div class="mt-5 @container"><nav class="ptabs" aria-label="Project sections">
 ${tabs.map(([k, l, ic]) => html`<a href="${k ? `${base}/${k}` : base}" data-tab="${k}" ${k === 'rooms' ? raw(`data-also="${base}/measurements"`) : ''}>
-${icon(ic, 20)}<span class="max-w-full truncate">${l}</span>${counts[k] ? html`<span class="count">${counts[k]}</span>` : ''}</a>`)}</nav><script>${raw(TAB_JS)}</script></div></div>
+${icon(ic, 20)}<span class="flex max-w-full items-baseline gap-1.5"><span class="truncate">${l}</span>${k in counts ? html`<span class="count ${k === 'problems' && counts[k] !== '0' ? 'alert' : ''}" title="${counts[k]} ${what[k]}">${counts[k]}</span>` : ''}</span></a>`)}</nav><script>${raw(TAB_JS)}</script></div></div>
 ${extra ? html`<p class="small crumb">${extra}</p>` : ''}`;
 }
 

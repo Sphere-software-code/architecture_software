@@ -20,8 +20,8 @@
     "css": "tailwindcss -i web/styles.css -o web/public/app.css --minify"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@hono/node-server": "^2.1.12",
     "exceljs": "^4.4.0",
     "hono": "^5.0.3",

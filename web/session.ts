@@ -11,6 +11,8 @@ const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}${url.inclu
 import { avatar, bare, errorBox, page } from './ui.ts';
 
 const COOKIE = 'as_person';
+/** The person id in the sign-in cookie, or 0 when it is missing or not a sane id (forged cookies get the sign-in page, not an error). */
+const cookieId = (v: string | undefined) => (v && /^[1-9][0-9]{0,14}$/.test(v) ? Number(v) : 0);
 /** Paths open before signing in. */
 const OPEN = (path: string) => path === '/signin' || path === '/signin/first' || path === '/app.css' || path.startsWith('/fonts/');
 
@@ -33,7 +35,7 @@ function backPath(c: Context, fallback: string): string {
 export function addSession(app: Hono, pool: pg.Pool): void {
   app.get('/signin', async (c) => {
     const people = (await pool.query('SELECT id, full_name, role FROM person WHERE is_active ORDER BY full_name')).rows as Me[];
-    const signedIn = Number(getCookie(c, COOKIE)) || null;
+    const signedIn = cookieId(getCookie(c, COOKIE)) || null;
     const groups = ROLE_ORDER.map((r) => [r, people.filter((x) => x.role === r)] as const).filter(([, list]) => list.length);
     const body = html`<div class="mb-8 flex items-center gap-3"><span class="display grid size-10 place-items-center rounded-lg bg-accent text-[14px] text-on-accent">AS</span>
 <span class="display text-[19px]">Architecture software</span></div>
@@ -79,7 +81,7 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
   app.use('*', async (c, next) => {
     const path = c.req.path;
     if (OPEN(path)) return next();
-    const id = Number(getCookie(c, COOKIE)) || 0;
+    const id = cookieId(getCookie(c, COOKIE));
     const me = id ? ((await pool.query('SELECT id, full_name, role FROM person WHERE id = $1 AND is_active', [id])).rows[0] as Me | undefined) : undefined;
     if (!me) return c.redirect('/signin');
     me.id = Number(me.id);

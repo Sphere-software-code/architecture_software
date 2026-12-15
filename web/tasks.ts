@@ -187,7 +187,7 @@ ${tasks.filter((t) => column(t) === k).map(card)}</div>`)}</div>
 <script>${raw(BOARD_JS)}</script></div>`;
 
     const listHtml = html`<table><tr><th>#</th><th>Task</th><th>Stage</th><th>Trade</th><th>Owner</th><th>Planned</th><th>Status</th><th>Next step</th></tr>
-${tasks.map((t) => html`<tr class="${t.status === 'cancelled' ? 'opacity-60' : ''}"><td class="font-mono text-[13px] text-muted">${String(t.task_no).padStart(2, '0')}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
+${tasks.map((t) => html`<tr class="${t.status === 'cancelled' ? 'opacity-60' : ''}"><td class="font-mono text-[13px] text-muted">#${t.task_no}</td><td><a href="${base(p)}/tasks/${t.task_no}">${t.name}</a>${t.room ? html` <span class="small muted">(${t.room})</span>` : ''}</td>
 <td class="small">${t.stage ?? ''}</td><td class="small">${t.trade ?? ''}</td><td class="small">${t.owner ?? ''}</td>
 <td class="small whitespace-nowrap">${t.planned_start ? fmtDate(t.planned_start) : ''}${t.planned_end ? html` → ${fmtDate(t.planned_end)}` : ''}</td>
 <td><div class="flex flex-wrap gap-1">${taskPill(t)}</div></td><td>${nextButton(base(p), t, url)}</td></tr>`)}</table>`;

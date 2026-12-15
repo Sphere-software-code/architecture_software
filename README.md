@@ -74,7 +74,7 @@ Every project screen has the same menu (Overview, Team, Stages, Site visits, Roo
 
 The look is Tailwind CSS: `web/styles.css` is built to `web/public/app.css` (not in git) by `npm run css`, which `npm run web` runs first. Every "add" form opens as a pop-up from a button (and from the **+ Add** menu on each project).
 
-The look follows the studio demo (architecture.sphere-software.com): Archivo and IBM Plex Mono (served from `node_modules`, no outside requests), Lucide icons in `web/icons.ts`. A project's parts sit on one line: Overview, Team, Stages, Site visits, Rooms, Problems, Tasks, Vendors, Drawings. Status changes are buttons ("Start", "Mark done", "Resolved"), not dropdowns; a choice of five or fewer shows as pills.
+The look follows the studio demo (architecture.sphere-software.com): Geist and Geist Mono for type (served from `node_modules`, no outside requests), Lucide icons in `web/icons.ts`. A project's parts sit on one line: Overview, Team, Stages, Site visits, Rooms, Problems, Tasks, Vendors, Drawings. Status changes are buttons ("Start", "Mark done", "Resolved"), not dropdowns; a choice of five or fewer shows as pills.
 
 **Who you are.** The site opens on "Who are you?": pick your name (no password; reaching the site at all needs the SSH tunnel). The choice is a cookie for 60 days; "Switch person" at the bottom of the menu changes it. Each role gets its own **Today** page and its own parts of a project; the server refuses the rest, whatever the screen shows (`web/access.ts`, tested in `tests/access.test.ts`):
 
@@ -87,6 +87,8 @@ The look follows the studio demo (architecture.sphere-software.com): Archivo and
 | Accounts | all | which vendor does which task; the vendor list | looks only |
 
 With nobody in the database yet, the sign-in page asks for the owner's name first.
+
+**Stress test** (`scripts/stress/`, test database only; each file refuses any other): `seed.sql` makes 60 throwaway projects with 4,800 tasks and hostile names, `run.mjs` loads 4,000 pages 30 at a time as every role, presses the same buttons many times at once, tries every change each role may not make, sends bad input and checks no HTML gets through; `clean.sql` empties it all again. Steps are at the top of `run.mjs`. Result on 12-15: no page broke, median page 190 ms under load, every refusal held, no data doubled.
 
 ## Getting data in
 

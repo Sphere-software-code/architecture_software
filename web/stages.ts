@@ -103,7 +103,7 @@ ${canEdit('stages') ? html`<form method="post" action="/projects/${code}/stages"
 <button class="sr-only" tabindex="-1">Save the plan</button>
 <table class="plan"><tr><th>Stage</th><th>Status</th><th>Planned <span class="font-normal normal-case">start, end</span></th><th>Actual <span class="font-normal normal-case">start, end</span></th><th>Tasks done</th><th>Notes</th></tr>
 ${rows.map((r) => html`<tr><td><span class="font-mono text-[12px] text-muted">${String(r.sort_order).padStart(2, '0')}</span> <b class="font-medium">${r.name}</b></td>
-<td class="min-w-[210px]"><input type="hidden" name="s${r.id}_status" value="${r.status}"><div class="flex items-center gap-1.5 whitespace-nowrap">${STAGE_PILL(r.status)}
+<td class="min-w-[210px]"><div class="flex items-center gap-1.5 whitespace-nowrap">${STAGE_PILL(r.status)}
 ${(STAGE_MOVES[r.status] ?? []).map(([to, text]) => html`<button class="light min-h-8 px-2.5 text-[12.5px]" name="move" value="${r.id}:${to}">${text}</button>`)}</div></td>
 ${([['planned_start', 'planned_end'], ['actual_start', 'actual_end']] as const).map((pair) => html`<td><div class="flex w-[150px] flex-col gap-1.5">${pair.map((k) => html`<input type="date" aria-label="${k.replace('_', ' ')}" name="s${r.id}_${k}" value="${r[k]}">`)}</div></td>`)}
 <td class="small whitespace-nowrap">${r.tasks ? `${r.tasks_done} of ${r.tasks}` : html`<span class="muted">none</span>`}</td>
@@ -123,14 +123,17 @@ ${rows.map((r) => html`<tr><td><span class="font-mono text-[12px] text-muted">${
     if (!p) return c.notFound();
     const f = (await c.req.parseBody()) as Form;
     const stages = (await pool.query('SELECT id, name FROM stage ORDER BY sort_order')).rows as { id: number; name: string }[];
+    // Statuses come from the database, never from the page: an old copy of the page must not undo a stage someone else moved.
+    // Only the button pressed ("move") changes a status.
+    const saved = new Map((await pool.query(`SELECT stage_id, status FROM project_stage WHERE project_id = $1`, [p.id])).rows.map((r) => [Number(r.stage_id), r.status as string]));
     const back = (kind: string, msg: string) => c.redirect(`/projects/${encodeURIComponent(p.code)}/stages?${kind}=${encodeURIComponent(msg)}`);
     const now = today();
 
     const plan = stages.map((s) => {
       const get = (k: string) => str(f, `s${s.id}_${k}`);
       const moved = /^(\d+):(\w+)$/.exec(str(f, 'move') ?? '');
-      const status = moved && Number(moved[1]) === Number(s.id) && STATUSES.some(([v]) => v === moved[2]) ? moved[2] : get('status') ?? 'not_started';
-      const row = { stage: s, status, planned_start: get('planned_start'), planned_end: get('planned_end'),
+      const status = moved && Number(moved[1]) === Number(s.id) && STATUSES.some(([v]) => v === moved[2]) ? moved[2] : saved.get(Number(s.id)) ?? 'not_started';
+      const row = { stage: s, status, moved: !!moved && Number(moved[1]) === Number(s.id), planned_start: get('planned_start'), planned_end: get('planned_end'),
         actual_start: get('actual_start'), actual_end: get('actual_end'), notes: get('notes') };
       if ((status === 'in_progress' || status === 'done') && !row.actual_start) row.actual_start = row.actual_end && row.actual_end < now ? row.actual_end : now;
       if (status === 'done' && !row.actual_end) row.actual_end = row.actual_start! > now ? row.actual_start : now;
@@ -148,9 +151,9 @@ ${rows.map((r) => html`<tr><td><span class="font-mono text-[12px] text-muted">${
           await db.query(`
             INSERT INTO project_stage (project_id, stage_id, status, planned_start, planned_end, actual_start, actual_end, notes)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-            ON CONFLICT (project_id, stage_id) DO UPDATE SET status = EXCLUDED.status, planned_start = EXCLUDED.planned_start,
+            ON CONFLICT (project_id, stage_id) DO UPDATE SET status = CASE WHEN $9 THEN EXCLUDED.status ELSE project_stage.status END, planned_start = EXCLUDED.planned_start,
               planned_end = EXCLUDED.planned_end, actual_start = EXCLUDED.actual_start, actual_end = EXCLUDED.actual_end, notes = EXCLUDED.notes`,
-            [p.id, r.stage.id, r.status, r.planned_start, r.planned_end, r.actual_start, r.actual_end, r.notes]);
+            [p.id, r.stage.id, r.status, r.planned_start, r.planned_end, r.actual_start, r.actual_end, r.notes, r.moved]);
         }
       });
       return back('ok', 'Plan saved.');

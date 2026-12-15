@@ -14,11 +14,14 @@ export function daysLate(t: Record<string, any>): number {
   return n > 0 ? n : 0;
 }
 
+/** Just the task numbers it waits on: "#3, #5" (the names show on hover). */
+const waitNos = (t: Record<string, any>) => t.waiting_nos ?? (String(t.waiting_on).match(/#\d+/g)?.join(', ') || t.waiting_on);
+
 /** "Ready to start", "Waits on #4, #5", "In progress"…, plus "Overdue by 3 days" when late. */
 export function taskPill(t: Record<string, any>) {
   const late = daysLate(t);
   const main = t.status === 'planned'
-    ? (t.ready_to_start || !t.waiting_on ? html`<span class="pill tone-ok">Ready to start</span>` : html`<span class="pill tone-wait">Waits on ${t.waiting_on}</span>`)
+    ? (t.ready_to_start || !t.waiting_on ? html`<span class="pill tone-ok">Ready to start</span>` : html`<span class="pill tone-wait" title="Waits on ${t.waiting_on}">Waits on ${waitNos(t)}</span>`)
     : t.status === 'confirmed' ? html`<span class="pill tone-info">Confirmed</span>`
     : t.status === 'in_progress' ? html`<span class="pill tone-info">In progress</span>`
     : t.status === 'verified' ? html`<span class="pill tone-ok">Verified</span>`

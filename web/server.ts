@@ -24,7 +24,7 @@ const app = new Hono();
 app.get('/app.css', (c) => c.body(APP_CSS, 200, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' }));
 if (!APP_CSS) console.warn('web/public/app.css is missing: run `npm run css` (npm run web does it for you).');
 // The two typefaces the studio site uses, served from their npm packages.
-const FONT_DIRS = ['../node_modules/@fontsource-variable/archivo/files/', '../node_modules/@fontsource/ibm-plex-mono/files/'];
+const FONT_DIRS = ['../node_modules/@fontsource-variable/geist/files/', '../node_modules/@fontsource-variable/geist-mono/files/'];
 app.get('/fonts/:file{[a-z0-9-]+\\.woff2}', async (c) => {
   for (const dir of FONT_DIRS) {
     try {
@@ -55,6 +55,9 @@ app.get('/intake-template.xlsx', async (c) => {
   }
 });
 app.onError((err, c) => {
+  // A number too big for its column, or not a number at all, in an address: that page can't exist.
+  const code = (err as { code?: string }).code;
+  if (code === '22003' || code === '22P02') return c.text('Not found: there is no such record.', 404);
   console.error(err);
   return c.text(`Something went wrong: ${err.message}`, 500);
 });

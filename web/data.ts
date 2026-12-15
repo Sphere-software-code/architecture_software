@@ -16,9 +16,18 @@ export const PROJECT_EXTRAS = `
   (SELECT count(*) FROM task_board b WHERE b.project_id = p.id AND b.ready_to_start) AS ready_tasks,
   (SELECT count(*) FROM observation o WHERE o.project_id = p.id AND o.status IN ('open','in_progress')) AS open_problems`;
 
+/** How many of each thing a project has: the numbers on its tabs (needs alias p). */
+export const TAB_COUNTS = `
+  (SELECT count(*) FROM project_member m WHERE m.project_id = p.id AND m.left_on IS NULL) AS n_team,
+  (SELECT count(*) FROM site_visit v WHERE v.project_id = p.id) AS n_visits,
+  (SELECT count(*) FROM space s WHERE s.project_id = p.id) AS n_rooms,
+  (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status <> 'cancelled') AS n_tasks,
+  (SELECT count(DISTINCT tp.vendor_id) FROM task_participant tp JOIN task t ON t.id = tp.task_id WHERE t.project_id = p.id AND tp.vendor_id IS NOT NULL) AS n_vendors,
+  (SELECT count(*) FROM drawing d WHERE d.project_id = p.id) AS n_drawings`;
+
 export async function findProject(pool: pg.Pool, code: string): Promise<Row | undefined> {
   const r = await pool.query(
-    `SELECT p.*, c.name AS client_name, ${PROJECT_EXTRAS} FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE lower(p.code) = lower($1)`, [code]);
+    `SELECT p.*, c.name AS client_name, ${PROJECT_EXTRAS}, ${TAB_COUNTS} FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE lower(p.code) = lower($1)`, [code]);
   return r.rows[0];
 }
 

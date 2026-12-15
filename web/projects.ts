@@ -112,14 +112,15 @@ export function projectRoutes(pool: pg.Pool): Hono {
     const show = statuses.includes(c.req.query('status') ?? '') ? c.req.query('status')! : '';
     const rows = show ? all.filter((r) => r.status === show) : all;
     const sum = (k: string) => all.reduce((t, r) => t + Number(r[k]), 0);
-    const stat = (n: number, text: string, tone = '') => html`<div class="px-3.5 py-3"><div class="display text-[24px] ${n && tone ? tone : ''}">${n}</div><div class="mt-0.5 text-[12.5px] leading-tight text-muted">${text}</div></div>`;
+    const stat = (n: number, text: string, tone = '') => html`<div class="px-3.5 py-3"><div class="display text-[24px] tabular-nums ${n && tone ? tone : ''}">${n}</div><div class="mt-0.5 text-[12.5px] leading-tight text-muted">${text}</div></div>`;
     const pillLink = (key: string, text: string, n: number) => html`<a href="/projects${key ? `?status=${key}` : ''}" class="${key === show ? 'border-fg bg-fg font-medium text-surface' : 'border-line-strong bg-surface text-fg hover:border-fg'} inline-flex min-h-[34px] items-center rounded-full border px-[13px] text-[13px] whitespace-nowrap no-underline">${text}<span class="ml-1.5 opacity-70">${n}</span></a>`;
-    const cardOf = (r: Record<string, any>) => html`<a href="/projects/${encodeURIComponent(r.code)}" class="sheet block text-fg no-underline transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(18,24,38,.08)]">
+    const cardOf = (r: Record<string, any>) => html`<a href="/projects/${encodeURIComponent(r.code)}" class="sheet flex flex-col text-fg no-underline transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(18,24,38,.08)]">
 <div class="px-4 pt-4 pb-3.5"><div class="flex items-start justify-between gap-3"><div class="display min-w-0 text-[20px]">${r.name}</div>${icon('chevron', 18, false, 'mt-1 text-muted')}</div>
 <div class="mt-1 truncate text-[14px] text-muted">${[r.client, r.city, r.project_type].filter(Boolean).join(' · ') || r.code}</div>
 ${segments(r.stage_marks, 'mt-3.5')}<div class="mt-2 flex items-baseline justify-between gap-3 text-[14px]"><span class="min-w-0 truncate">${stageLine(r)}</span>
-<span class="shrink-0 text-[13px] text-muted">${r.target_handover_date ? `Handover ${fmtDate(r.target_handover_date)}` : r.status !== 'active' ? r.status.replaceAll('_', ' ') : ''}</span></div></div>
-<div class="grid grid-cols-4 divide-x divide-line border-t border-line">${stat(Number(r.done), 'Done')}${stat(Number(r.pending), 'Pending')}${stat(Number(r.late), 'Overdue', 'text-late')}${stat(Number(r.open_problems), 'Open problems', 'text-wait')}</div></a>`;
+${(() => { const side = r.target_handover_date ? `Handover ${fmtDate(r.target_handover_date)}` : r.status !== 'active' ? r.status.replaceAll('_', ' ') : '';
+  return side ? html`<span class="shrink-0 text-[13px] text-muted">${side}</span>` : ''; })()}</div></div>
+<div class="mt-auto grid grid-cols-4 divide-x divide-line border-t border-line">${stat(Number(r.done), 'Done')}${stat(Number(r.pending), 'Pending')}${stat(Number(r.late), 'Overdue', 'text-late')}${stat(Number(r.open_problems), 'Open problems', 'text-wait')}</div></a>`;
     const body = html`<div class="head"><h1>Projects</h1>${ctx?.access.createProject !== false ? addButton('New project') : ''}</div>
 ${okBox(c.req.query('ok'))}
 ${all.length ? html`${label(ctx?.access.allProjects === false ? 'Your projects' : 'Across the studio', new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()))}
@@ -172,7 +173,7 @@ ${ctx?.access.createProject !== false ? addDialog('New project', await projectFo
     const sheetHead = (title: string, count: number | null, href: string, link: string) => html`<div class="mb-2.5 flex items-baseline justify-between gap-3">${label(title, count)}<a href="${href}" class="text-[14px]">${link}</a></div>`;
     const taskRows = (list: Record<string, any>[], empty: string) => list.length
       ? html`<div class="sheet divide-y divide-line">${list.slice(0, 6).map((t) => html`<div class="flex items-start gap-3 px-4 py-3">
-<span class="mt-0.5 w-7 shrink-0 font-mono text-[12px] text-muted">${String(t.task_no).padStart(2, '0')}</span>
+<span class="mt-0.5 w-8 shrink-0 font-mono text-[12px] text-muted">#${t.task_no}</span>
 <div class="min-w-0 flex-1"><a href="${base}/tasks/${t.task_no}" class="font-medium text-fg no-underline hover:underline">${t.name}</a>
 <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}<span class="text-muted">${[t.trade, t.owner].filter(Boolean).join(' · ')}</span></div></div>
 ${nextButton(base, t, base)}</div>`)}
