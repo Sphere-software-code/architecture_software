@@ -74,7 +74,8 @@ type Measurement = {
   id: number; room: string | null; element_type: string; element_label: string | null; dimension: string; value_mm: number; raw_text: string; source: string;
   notes: string | null; method: string | null; intake_batch_id: number | null;
 };
-type Problem = { id: number; room: string | null; category: string; severity: string; description: string; location_detail: string | null; action_needed: string | null; status: string };
+type Problem = { id: number; room: string | null; category: string; severity: string; description: string; location_detail: string | null; action_needed: string | null; status: string;
+  task: { no: number; name: string } | null };
 type VisitData = {
   visit: {
     id: number; visit_date: string; purpose: string; led_by_person_id: number | null; led_by: string | null; attendees: string | null; notes: string | null;
@@ -200,10 +201,13 @@ export function Visit() {
         <td className="small muted">{METHOD[m.method ?? ''] ?? ''}{m.intake_batch_id ? ` #${m.intake_batch_id}` : ''}</td><td>{can ? del('measurement', m.id) : null}</td></tr>)}</tbody></table>
       : <p className="muted">None yet.</p>}
     <h2>Problems found on this visit ({obs.length})</h2>
-    {obs.length ? <table><tbody><tr><th>Room</th><th>Category</th><th>Severity</th><th>What</th><th>Where</th><th>Action</th><th>Status</th><th></th></tr>
+    {obs.length ? <table><tbody><tr><th>Room</th><th>Category</th><th>Severity</th><th>What</th><th>Where</th><th>Action</th><th>Fixed by</th><th>Status</th><th></th></tr>
       {obs.map((o) => <tr key={o.id}><td>{o.room ?? 'whole site'}</td><td>{words(o.category)}</td><td>{o.severity}</td><td>{o.description}</td><td>{o.location_detail ?? ''}</td>
-        <td>{o.action_needed ?? ''}</td><td>{words(o.status)}</td><td>{can ? del('problem', o.id) : null}</td></tr>)}</tbody></table>
+        <td>{o.action_needed ?? ''}</td>
+        <td>{o.task ? <Link to={`${base}/tasks/${o.task.no}`} className="small">#{o.task.no} {o.task.name}</Link> : <span className="muted">—</span>}</td>
+        <td>{words(o.status)}</td><td>{can ? del('problem', o.id) : null}</td></tr>)}</tbody></table>
       : <p className="muted">None yet.</p>}
+    {obs.length ? <p className="small muted">Give a problem to the task that fixes it on <Link to={`${base}/problems`}>Problems</Link>.{v.purpose === 'snag' ? ' Problems found on a snag visit go to the snag task by themselves.' : ''}</p> : null}
   </>;
 }
 

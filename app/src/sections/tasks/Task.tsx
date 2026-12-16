@@ -24,6 +24,7 @@ type Data = {
   alerts: { title: string; body: string | null; created_at: string; full_name: string }[];
   history: { occurred_at: string; what: string; full_name: string | null }[];
   vendors: Vendor[]; form: Omit<Lists, 'team'> | null;
+  problems: { id: number; description: string; severity: string; status: string; room: string | null; site_visit_id: number; visit_date: string }[];
   near: { prev: { no: number; name: string } | null; next: { no: number; name: string } | null };
 };
 
@@ -64,6 +65,7 @@ export function TaskPage() {
     <ActResult act={act} />
     {manageTasks && !FINISHED.includes(t.status) ? <GiveTo t={t} team={d.team} url={url} act={act} /> : null}
     <Todos t={t} todos={d.todos} team={d.team} url={url} act={act} />
+    {d.problems.length ? <FixesProblems base={base} problems={d.problems} /> : null}
     {mayMove ? null : <p className="small muted">Only the task's owner or the project lead can move it.</p>}
     {mayMove ? <div className="card"><b>Move to</b>
       {unfinished.length ? <p className="small" style={{ margin: '4px 0 8px', color: 'var(--warn)' }}>Waiting on {unfinished.map((x) => `#${x.task_no}`).join(', ')}: the database will refuse confirmed, in progress, done and verified until {unfinished.length > 1 ? 'those are' : 'that is'} finished or cancelled.</p> : null}
@@ -149,6 +151,16 @@ function GiveTo({ t, team, url, act }: { t: Task; team: Member[]; url: string; a
 }
 
 /** The task's checklist: tick boxes, who each to-do is for, and (for those who manage tasks) adding and removing. */
+/** The problems given to this task (migration 010): it can't be marked done while any is open. */
+function FixesProblems({ base, problems }: { base: string; problems: Data['problems'] }) {
+  const open = problems.filter((o) => o.status === 'open' || o.status === 'in_progress').length;
+  return <div className="card"><div className="label-mono">Problems it fixes · {open ? `${open} still open` : 'all closed'}</div>
+    <table className="mt-2"><tbody><tr><th>What</th><th>Room</th><th>Severity</th><th>Found</th><th>Status</th></tr>
+      {problems.map((o) => <tr key={o.id}><td>{o.description}</td><td>{o.room ?? 'whole site'}</td><td>{o.severity}</td>
+        <td><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td><td>{words(o.status)}</td></tr>)}</tbody></table>
+    <p className="mt-2 mb-0 text-[13px] text-muted">{open ? 'The task can\'t be marked done until these are resolved (or won\'t fix). ' : ''}Change them on <Link to={`${base}/problems`}>Problems</Link>.</p></div>;
+}
+
 function Todos({ t, todos, team, url, act }: { t: Task; todos: Todo[]; team: Member[]; url: string; act: Act }) {
   const can = useCan();
   const done = todos.filter((x) => x.done_at).length;

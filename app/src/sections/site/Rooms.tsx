@@ -14,8 +14,9 @@ type Measurement = {
 };
 type Problem = {
   id: number; room: string | null; category: string; severity: string; description: string; location_detail: string | null; action_needed: string | null;
-  status: string; site_visit_id: number; visit_date: string;
+  status: string; site_visit_id: number; visit_date: string; task: { no: number; name: string; status: string } | null;
 };
+type FixTask = { task_no: number; name: string };
 
 // The severity pills of the problem tables (the old pages' own style block). Put it after the h1: an h1 right under the
 // project header is hidden (styles.css .pbar + h1), as on the old pages.
@@ -39,14 +40,30 @@ const PROBLEM_MOVES: Record<string, [string, string][]> = {
   resolved: [['open', 'Reopen']], wont_fix: [['open', 'Reopen']],
 };
 
-function ProblemTable({ obs, withRoom, statuses, act }: { obs: Problem[]; withRoom: boolean; statuses: string[]; act: ReturnType<typeof useAct> }) {
+/** The task that fixes a problem: a link, and for those who edit problems a picker of the open tasks that saves at once. */
+function FixedBy({ o, tasks, can, act }: { o: Problem; tasks: FixTask[]; can: boolean; act: ReturnType<typeof useAct> }) {
+  const base = projectBase(useProject());
+  const link = o.task ? <Link to={`${base}/tasks/${o.task.no}`} className="small">#{o.task.no} {o.task.name}</Link> : null;
+  // Closed problems keep their task as a record; only an open one can be moved (the database refuses a finished task).
+  if (!can || !['open', 'in_progress'].includes(o.status)) return link ?? <span className="muted">—</span>;
+  const list = o.task && !tasks.some((t) => t.task_no === o.task!.no) ? [{ task_no: o.task.no, name: o.task.name }, ...tasks] : tasks;
+  return <div className="flex flex-col gap-1">
+    <select className="max-w-[230px] min-h-8 text-[12.5px]" aria-label={`Task that fixes: ${o.description}`} value={o.task?.no ?? ''} disabled={act.busy}
+      onChange={(e) => { act.run(() => post(`${base}/problems/${o.id}/task`, { task_no: e.target.value })); }}>
+      <option value="">Not on a task</option>
+      {list.map((t) => <option key={t.task_no} value={t.task_no}>#{t.task_no} {t.name}</option>)}
+    </select>{link}</div>;
+}
+
+function ProblemTable({ obs, withRoom, statuses, tasks, act }: { obs: Problem[]; withRoom: boolean; statuses: string[]; tasks: FixTask[]; act: ReturnType<typeof useAct> }) {
   const base = projectBase(useProject());
   const can = useCan().edit('problems');
   if (!obs.length) return <p className="muted">None.</p>;
-  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Severity</th><th>Category</th><th>What</th><th>Where</th><th>Action</th><th>Found</th><th>Status</th></tr>
+  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Severity</th><th>Category</th><th>What</th><th>Where</th><th>Action</th><th>Found</th><th>Fixed by</th><th>Status</th></tr>
     {obs.map((o) => <tr key={o.id}>{withRoom ? <td>{o.room ?? 'whole site'}</td> : null}<td><span className={`sev ${o.severity}`}>{o.severity}</span></td><td>{words(o.category)}</td>
       <td>{o.description}</td><td>{o.location_detail ?? ''}</td><td>{o.action_needed ?? ''}</td>
       <td><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td>
+      <td><FixedBy o={o} tasks={tasks} can={can} act={act} /></td>
       <td><div className="flex flex-wrap items-center gap-1.5"><span className={`pill ${PROBLEM_TONE[o.status] ?? 'tone-plain'}`}>{words(o.status)}</span>
         {can ? (PROBLEM_MOVES[o.status] ?? []).filter(([to]) => statuses.includes(to)).map(([to, text]) => <form key={to} className="m-0 inline"
           onSubmit={(e) => { e.preventDefault(); act.run(() => post(`${base}/problems/${o.id}/status`, { status: to })); }}>
@@ -91,12 +108,12 @@ export function Rooms() {
 
 type RoomData = {
   room: { id: number; name: string; space_type: string | null; floor_label: string | null; length_mm: number | null; width_mm: number | null; height_mm: number | null; area_sqft: number | null; notes: string | null };
-  measurements: Measurement[]; problems: Problem[]; spaceTypes: string[]; statuses: string[];
+  measurements: Measurement[]; problems: Problem[]; spaceTypes: string[]; statuses: string[]; tasks: FixTask[];
 };
 export const roomLoader = ({ params, request }: LoaderFunctionArgs) => load<RoomData>(`${baseOf(params.code)}/rooms/${params.id}`, request);
 
 export function Room() {
-  const { room: r, measurements: ms, problems: obs, spaceTypes, statuses } = useLoaderData<typeof roomLoader>();
+  const { room: r, measurements: ms, problems: obs, spaceTypes, statuses, tasks } = useLoaderData<typeof roomLoader>();
   const p = useProject();
   const base = projectBase(p);
   const act = useAct();
@@ -118,7 +135,7 @@ export function Room() {
           <Field name="length" label="Length" value={mm(r.length_mm)} placeholder="mm, or 14'6" /><Field name="width" label="Width" value={mm(r.width_mm)} /><Field name="height" label="Height" value={mm(r.height_mm)} /><TextArea name="notes" label="Notes" value={r.notes ?? ''} />
           <div><button disabled={act.busy}>Save</button></div></form>
         <p className="small muted">Changing a size here corrects the room's size; the measurements taken on site below stay as recorded.</p></details> : null}</div>
-    <h2>Problems ({obs.length})</h2><ProblemTable obs={obs} withRoom={false} statuses={statuses} act={act} />
+    <h2>Problems ({obs.length})</h2><ProblemTable obs={obs} withRoom={false} statuses={statuses} tasks={tasks} act={act} />
     <h2>Measurements ({ms.length})</h2><MeasurementTable ms={ms} withRoom={false} />
   </>;
 }
@@ -139,12 +156,12 @@ export function Measurements() {
   </>;
 }
 
-type ProblemsData = { all: boolean; problems: Problem[]; statuses: string[] };
+type ProblemsData = { all: boolean; problems: Problem[]; statuses: string[]; tasks: FixTask[] };
 export const problemsLoader = ({ params, request }: LoaderFunctionArgs) =>
   load<ProblemsData>(`${baseOf(params.code)}/problems${new URL(request.url).searchParams.get('all') === '1' ? '?all=1' : ''}`, request);
 
 export function Problems() {
-  const { all, problems, statuses } = useLoaderData<typeof problemsLoader>();
+  const { all, problems, statuses, tasks } = useLoaderData<typeof problemsLoader>();
   const p = useProject();
   const base = projectBase(p);
   const act = useAct();
@@ -153,7 +170,8 @@ export function Problems() {
     <h1>Problems found</h1>
     <ActResult act={act} />
     <p className="muted">{all ? <>All problems. <Link to={`${base}/problems`}>Show only open ones</Link></> : <>Open and in-progress problems, worst first. <Link to={`${base}/problems?all=1`}>Show resolved ones too</Link></>}</p>
-    <ProblemTable obs={problems} withRoom statuses={statuses} act={act} />
+    <p className="small muted">Give a problem to the task that fixes it: that task can't be marked done while the problem is open. Problems found on a snag visit go to the snag task by themselves.</p>
+    <ProblemTable obs={problems} withRoom statuses={statuses} tasks={tasks} act={act} />
     <SevCss />
   </>;
 }

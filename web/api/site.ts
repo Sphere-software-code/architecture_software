@@ -31,16 +31,22 @@ const problemOut = (o: Row) => ({
   id: Number(o.id), room: (o.room ?? null) as string | null, category: o.category as string, severity: o.severity as string, description: o.description as string,
   location_detail: (o.location_detail ?? null) as string | null, action_needed: (o.action_needed ?? null) as string | null, status: o.status as string,
   site_visit_id: Number(o.site_visit_id), visit_date: (o.visit_date ?? null) as string | null,
+  // The task that fixes it (migration 010): that task can't be done while the problem is open.
+  task: o.task_no == null ? null : { no: Number(o.task_no), name: o.task_name as string, status: o.task_status as string },
 });
 
 const measurementsSql = (where: string) => `
   SELECT m.*, s.name AS room, v.visit_date FROM measurement m JOIN site_visit v ON v.id = m.site_visit_id LEFT JOIN space s ON s.id = m.space_id
    WHERE m.project_id = $1 ${where} ORDER BY s.name NULLS LAST, m.element_type = 'room' DESC, m.element_label NULLS FIRST, m.dimension, v.visit_date`;
 const problemsSql = (where: string) => `
-  SELECT o.*, s.name AS room, v.visit_date FROM observation o JOIN site_visit v ON v.id = o.site_visit_id LEFT JOIN space s ON s.id = o.space_id
+  SELECT o.*, s.name AS room, v.visit_date, t.task_no, t.name AS task_name, t.status AS task_status
+    FROM observation o JOIN site_visit v ON v.id = o.site_visit_id LEFT JOIN space s ON s.id = o.space_id LEFT JOIN task t ON t.id = o.task_id
    WHERE o.project_id = $1 ${where} ORDER BY o.status IN ('resolved','wont_fix'), ${SEVERITY_ORDER}, v.visit_date, o.id`;
 
 export function siteApi(api: Hono, { pool }: ApiDeps): void {
+  /** The tasks a problem can be given to: the open ones (a finished task can't take an open problem). */
+  const fixTasks = async (projectId: unknown) => (await pool.query(`SELECT task_no, name FROM task
+      WHERE project_id = $1 AND status NOT IN ('done', 'verified', 'cancelled') ORDER BY task_no`, [projectId])).rows as { task_no: number; name: string }[];
   const people = async () => (await pool.query('SELECT id::int, full_name FROM person WHERE is_active ORDER BY full_name')).rows as { id: number; full_name: string }[];
   /** What the visit form needs: today's date, the purposes and who can lead it. */
   const visitForm = async () => ({ today: today(), purposes: allowed(await vocabOf(pool), 'site_visit.purpose'), people: await people() });
@@ -236,7 +242,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
       room: { id: Number(r.id), name: r.name as string, space_type: (r.space_type ?? null) as string | null, floor_label: (r.floor_label ?? null) as string | null,
         length_mm: num(r.length_mm), width_mm: num(r.width_mm), height_mm: num(r.height_mm), area_sqft: num(r.area_sqft), notes: (r.notes ?? null) as string | null },
       measurements: ms.map(measurementOut), problems: obs.map(problemOut),
-      spaceTypes: allowed(vocab, 'space.space_type'), statuses: allowed(vocab, 'observation.status'),
+      spaceTypes: allowed(vocab, 'space.space_type'), statuses: allowed(vocab, 'observation.status'), tasks: await fixTasks(p.id),
     };
   }
 
@@ -277,7 +283,24 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
   api.get('/projects/:code/problems', withProject(pool, async (c, p) => {
     const all = c.req.query('all') === '1';
     const obs = (await pool.query(problemsSql(all ? '' : `AND o.status IN ('open','in_progress')`), [p.id])).rows as Row[];
-    return c.json({ all, problems: obs.map(problemOut), statuses: allowed(await vocabOf(pool), 'observation.status') });
+    return c.json({ all, problems: obs.map(problemOut), statuses: allowed(await vocabOf(pool), 'observation.status'), tasks: await fixTasks(p.id) });
+  }));
+
+  // The task that fixes a problem: { task_no } ('' takes it off). The database refuses a finished task for an open problem.
+  api.post('/projects/:code/problems/:id{[0-9]+}/task', withProject(pool, async (c, p) => {
+    const f = await formOf(c);
+    const no = str(f, 'task_no');
+    if (no !== null && !/^\d+$/.test(no)) return fail(c, 'Pick a task.');
+    try {
+      const t = no === null ? null
+        : (await pool.query('SELECT id, task_no, name FROM task WHERE project_id = $1 AND task_no = $2', [p.id, no])).rows[0] as Row | undefined;
+      if (no !== null && !t) return fail(c, `There is no task #${no} on this project.`);
+      const r = await pool.query('UPDATE observation SET task_id = $1, updated_at = now() WHERE id = $2 AND project_id = $3', [t?.id ?? null, c.req.param('id'), p.id]);
+      if (!r.rowCount) return notFound(c, 'That problem');
+      return c.json({ ok: t ? `Problem given to #${t.task_no} ${t.name}: that task can't be done while it is open.` : 'Problem taken off its task.' });
+    } catch (e) {
+      return fail(c, e);
+    }
   }));
 
   api.post('/projects/:code/problems/:id{[0-9]+}/status', withProject(pool, async (c, p) => {

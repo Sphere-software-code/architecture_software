@@ -21,6 +21,9 @@ const StagePill = ({ st }: { st: string }) => <span className={`pill ${STAGE_TON
 const STAGE_MOVES: Record<string, [string, string][]> = {
   not_started: [['in_progress', 'Start'], ['skipped', 'Skip']], in_progress: [['done', 'Mark done']], done: [['in_progress', 'Reopen']], skipped: [['not_started', 'Undo skip']],
 };
+/** A stage with tasks moves with them (migration 010): it starts with its first task and is done with its last, so its
+ * Mark done shows only once they all are, and a finished one is reopened by reopening a task. Start and Skip stay. */
+const followsTasks = (r: { tasks: number }) => r.tasks > 0;
 const DAY = 86_400_000;
 const toDay = (d: string | null) => (d ? Date.parse(`${d}T00:00:00Z`) / DAY : null);
 const dayText = (n: number) => new Date(n * DAY).toISOString().slice(0, 10);
@@ -89,13 +92,13 @@ export function Stages() {
         <table className="plan"><tbody><tr><th>Stage</th><th>Status</th><th>Planned <span className="font-normal normal-case">start, end</span></th><th>Actual <span className="font-normal normal-case">start, end</span></th><th>Tasks done</th><th>Notes</th></tr>
           {rows.map((r) => <tr key={r.id}><td><span className="font-mono text-[12px] text-muted">{num(r.sort_order)}</span> <b className="font-medium">{r.name}</b></td>
             <td className="min-w-[210px]"><div className="flex items-center gap-1.5 whitespace-nowrap"><StagePill st={r.status} />
-              {(STAGE_MOVES[r.status] ?? []).map(([to, text]) => <button key={to} className="light min-h-8 px-2.5 text-[12.5px]" name="move" value={`${r.id}:${to}`} disabled={act.busy}>{text}</button>)}</div></td>
+              {(STAGE_MOVES[r.status] ?? []).filter(([to]) => !followsTasks(r) || (to === 'done' ? r.tasks_done === r.tasks : to !== 'in_progress' || r.status !== 'done')).map(([to, text]) => <button key={to} className="light min-h-8 px-2.5 text-[12.5px]" name="move" value={`${r.id}:${to}`} disabled={act.busy}>{text}</button>)}</div></td>
             {([['planned_start', 'planned_end'], ['actual_start', 'actual_end']] as const).map((pair) => <td key={pair[0]}><div className="flex w-[150px] flex-col gap-1.5">
               {pair.map((k) => <input key={k} type="date" aria-label={k.replace('_', ' ')} name={`s${r.id}_${k}`} defaultValue={r[k]} />)}</div></td>)}
             <td className="small whitespace-nowrap">{r.tasks ? `${r.tasks_done} of ${r.tasks}` : <span className="muted">none</span>}</td>
             <td><input className="min-w-36" name={`s${r.id}_notes`} defaultValue={r.notes} /></td></tr>)}
         </tbody></table>
-        <p className="mt-3 flex flex-wrap items-center gap-3"><button disabled={act.busy}>Save the plan</button><span className="small muted">Start, Mark done and Skip save the dates you changed too.</span></p></form>
+        <p className="mt-3 flex flex-wrap items-center gap-3"><button disabled={act.busy}>Save the plan</button><span className="small muted">Start, Mark done and Skip save the dates you changed too. A stage with tasks moves by itself: it starts when its first task starts and is done when its last task is done.</span></p></form>
       : <table className="plan"><tbody><tr><th>Stage</th><th>Status</th><th>Planned</th><th>Actual</th><th>Tasks done</th><th>Notes</th></tr>
         {rows.map((r) => <tr key={r.id}><td><span className="font-mono text-[12px] text-muted">{num(r.sort_order)}</span> <b className="font-medium">{r.name}</b></td><td><StagePill st={r.status} /></td>
           <td className="small whitespace-nowrap">{r.planned_start ? fmtDate(r.planned_start) : '—'}{r.planned_end ? ` → ${fmtDate(r.planned_end)}` : ''}</td>

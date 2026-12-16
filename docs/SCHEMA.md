@@ -332,6 +332,10 @@ vendors or drawings involved, so a script or UI can show them as they are.
 | 6 | Only one `issued_for_construction` revision per drawing. `SELECT issue_for_construction(<revision id>)` issues a revision and marks the old IFC `superseded` in one step | partial unique index `drawing_revision_one_ifc` + trigger for the message |
 | 7 | Every task creation and status change is written to `activity_log`, with the actor from `app.person_id` | triggers `task_log_created`, `task_log_status_change` |
 | 8 | `SELECT create_tasks_from_templates(<project id>, 'residential_interior')` copies a template set's steps and prerequisites into a project; numbers continue after existing tasks; refuses to copy the same set twice | function |
+| 9 | A stage moves with its tasks (migration 010): it becomes `in_progress` when its first task (not cancelled) starts and `done` when all of them are `done` or `verified`, and goes back to `in_progress` if one reopens or a new one is added. Actual start and end come from the tasks. `skipped` is left alone, and a stage with no tasks or none started is moved by hand | trigger `task_moves_stage`, function `project_stage_follow_tasks` |
+| 9b | A stage with open tasks can't be marked `done` by hand. Error: `The Execution stage has 15 tasks still open` | trigger `project_stage_done_gate` |
+| 10 | A problem (`observation.task_id`) belongs to the task that fixes it: that task can't become `done` or `verified` while the problem is `open` or `in_progress`, and a finished or cancelled task can't be given an open problem. Error: `Task #30 Snag list & fixes has 2 problems still open` | triggers `task_problems_gate`, `observation_task_check` |
+| 10b | A problem saved on a snag visit with no task goes to the project's snag task: the latest open task with a to-do that needs a snag visit | trigger `observation_snag_task` |
 
 Also: `task_no` can be left out (next number in the project), and `done_at` / `verified_at` are filled in
 when a task reaches those statuses.
