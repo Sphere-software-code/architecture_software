@@ -10,7 +10,8 @@ import { Shell, shellLoader } from './Shell.tsx';
 import { ProjectLayout, projectLoader } from './ProjectLayout.tsx';
 import { Projects, projectsLoader, projectsRevalidate } from './pages/Projects.tsx';
 import { RouteError, Title } from './ui.tsx';
-import { routes as top } from './sections/top/routes.tsx';
+import { routes as today } from './sections/today/routes.tsx';
+import { routes as peopleVendors, projectRoutes as projectVendors } from './sections/people-vendors/routes.tsx';
 import { routes as basics } from './sections/basics/routes.tsx';
 import { routes as site } from './sections/site/routes.tsx';
 import { routes as tasks } from './sections/tasks/routes.tsx';
@@ -26,9 +27,10 @@ const router = createBrowserRouter([
       children: [
         { index: true, loader: () => redirect('/today') },
         { path: 'projects', loader: projectsLoader, shouldRevalidate: projectsRevalidate, Component: Projects },
-        ...top,
+        ...today,
+        ...peopleVendors,
         { id: 'project', path: 'projects/:code', loader: projectLoader, Component: ProjectLayout, ErrorBoundary: RouteError,
-          children: [{ ErrorBoundary: RouteError, children: [...basics, ...site, ...tasks, ...drawings] }] },
+          children: [{ ErrorBoundary: RouteError, children: [...basics, ...site, ...tasks, ...projectVendors, ...drawings] }] },
         { path: '*', Component: NotFound },
       ],
     }],

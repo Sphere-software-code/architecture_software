@@ -1,4 +1,4 @@
-// A project's Overview, Team, Stages, edit, and Vendors on tasks (not moved yet: being written).
+// A project's Overview, Team, Stages and edit page (not moved yet: being written).
 import type { Hono } from 'hono';
 import type { ApiDeps } from '../api.ts';
 

@@ -12,7 +12,7 @@ import type { LocalStore } from '../scripts/lib/storage.ts';
 import type { FileService } from './file-service.ts';
 import { meApi } from './api/me.ts';
 import { projectsApi } from './api/projects.ts';
-import { topApi } from './api/top.ts';
+import { peopleVendorsApi } from './api/people-vendors.ts';
 import { projectBasicsApi } from './api/project-basics.ts';
 import { siteApi } from './api/site.ts';
 import { tasksApi } from './api/tasks.ts';
@@ -30,7 +30,7 @@ export function apiRoutes(deps: ApiDeps): Hono {
     await next();
     if (!c.res.headers.has('cache-control')) c.header('Cache-Control', 'no-store');
   });
-  for (const add of [meApi, projectsApi, topApi, projectBasicsApi, siteApi, tasksApi, drawingsApi]) add(api, deps);
+  for (const add of [meApi, projectsApi, peopleVendorsApi, projectBasicsApi, siteApi, tasksApi, drawingsApi]) add(api, deps);
   api.all('*', (c) => c.json({ error: 'There is nothing at this address.' }, 404));
   return api;
 }
