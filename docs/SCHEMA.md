@@ -338,6 +338,7 @@ vendors or drawings involved, so a script or UI can show them as they are.
 | 10b | A problem saved on a snag visit with no task goes to the project's snag task: the latest open task with a to-do that needs a snag visit | trigger `observation_snag_task` |
 | 11 | Messages (migration 011; not used by the app since 12-16): a studio person who writes on a project, or logs what a client or vendor said, must be on its team or see every project (owner, accounts); a message from a client, vendor or anyone else needs `logged_by_person_id`; at most 4,000 characters | trigger `message_check`, function `person_sees_project`, `message_body_length` |
 | 11b | The people a message is for (`message_mention`) must be able to see the project, and each gets a `message` alert; a message about a task also alerts its owner; never the writer or logger, and once per person. Deleting a message deletes its alerts | triggers `message_mention_check`, `message_tell_task_owner`, function `message_alert`, `notification.message_id` |
+| 12 | A room is a real room: a task, measurement or problem that covers the whole project has no room (`space_id` null), and a stand-in room named "Whole project", "Whole site", "All rooms", "N/A" and the like is refused (migration 012). Screens show an empty room as "—" | check `space_name_is_a_room` |
 
 Also: `task_no` can be left out (next number in the project), and `done_at` / `verified_at` are filled in
 when a task reaches those statuses.

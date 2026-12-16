@@ -60,7 +60,7 @@ function ProblemTable({ obs, withRoom, statuses, tasks, act }: { obs: Problem[];
   const can = useCan().edit('problems');
   if (!obs.length) return <p className="muted">None.</p>;
   return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Severity</th><th>Category</th><th>What</th><th>Where</th><th>Action</th><th>Found</th><th>Fixed by</th><th>Status</th></tr>
-    {obs.map((o) => <tr key={o.id}>{withRoom ? <td>{o.room ?? 'whole site'}</td> : null}<td><span className={`sev ${o.severity}`}>{o.severity}</span></td><td>{words(o.category)}</td>
+    {obs.map((o) => <tr key={o.id}>{withRoom ? <td>{o.room ?? '—'}</td> : null}<td><span className={`sev ${o.severity}`}>{o.severity}</span></td><td>{words(o.category)}</td>
       <td>{o.description}</td><td>{o.location_detail ?? ''}</td><td>{o.action_needed ?? ''}</td>
       <td><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td>
       <td><FixedBy o={o} tasks={tasks} can={can} act={act} /></td>

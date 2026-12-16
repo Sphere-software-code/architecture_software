@@ -146,7 +146,7 @@ function RoleBlock({ role, act }: { role: NonNullable<Data['role']>; act: Act })
   if (role.kind === 'problems') return <><Label text="Open problems on your sites" n={role.rows.length} />
     <Rows items={role.rows.map((o) => <Link key={o.id} to={`${base(o.code)}/problems`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
       <span className={`pill ${SEV_TONE[o.severity] ?? 'tone-plain'}`}>{o.severity}</span><span className="min-w-0 flex-1"><span className="font-medium">{o.description}</span>
-        <span className="mt-0.5 block text-[13px] text-muted">{[o.room ?? 'whole site', o.project].join(' · ')}</span></span><Icon name="chevron" size={18} className="mt-0.5 text-muted" /></Link>)}
+        <span className="mt-0.5 block text-[13px] text-muted">{[o.room, o.project].filter(Boolean).join(' · ')}</span></span><Icon name="chevron" size={18} className="mt-0.5 text-muted" /></Link>)}
       empty="No open problems on your sites." /></>;
   if (role.kind === 'drawings') return <><Label text="Drawings not on site yet" n={role.rows.length} />
     <Rows items={role.rows.map((x) => <Link key={x.id} to={`${base(x.code)}/drawings/${x.id}`} className="flex items-center gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">

@@ -14,7 +14,7 @@ export function TaskFields({ lists: l, f: values, full }: { lists: Lists; f: Rec
     <Field name="name" label="Task" value={f.name} required placeholder="Electrical rough-in" />
     <Choice name="stage_id" label="Stage" options={opts(l.stages)} value={f.stage_id} blank="" />
     <Choice name="trade_id" label="Trade" options={opts(l.trades)} value={f.trade_id} blank="(no trade)" />
-    <Choice name="space_id" label="Room" options={opts(l.rooms)} value={f.space_id} blank="(whole project)" />
+    <Choice name="space_id" label="Room" options={opts(l.rooms)} value={f.space_id} blank="(no room)" />
     <Choice name="owner_person_id" label="Owner (gets the alerts)" options={team} value={f.owner_person_id}
       blank={team.length ? '(none: project leads get the alerts)' : '(nobody on the team yet)'} />
     <Field name="planned_start" label="Planned start" type="date" value={f.planned_start} />

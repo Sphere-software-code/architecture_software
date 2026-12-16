@@ -183,12 +183,12 @@ export function Visit() {
           <Field name="floor_label" label="Floor" placeholder="1st" /><Field name="length" label="Length" placeholder="14'6 or 4420" /><Field name="width" label="Width" placeholder="12' or 3658" /><Field name="height" label="Height" placeholder="9'6 or 2896" />
           <Choice name="source" label="Measured with" options={sources} value="tape" /><div><button disabled={act.busy}>Add room</button></div></form> : null}</details>
         <details><summary>Add a measurement</summary><FormExample kind="measurement" />{can ? <form style={{ display: 'grid', gap: 8, marginTop: 8 }} onSubmit={addOne('measurement')}>
-          <Choice name="space" label="Room" options={roomOpts} blank="(not one room)" />
+          <Choice name="space" label="Room" options={roomOpts} blank="(no room)" />
           <Choice name="element_type" label="Element" options={form.elementTypes} value="window" /><Field name="element_label" label="Label" placeholder="W1" />
           <Choice name="dimension" label="Dimension" options={form.dimensions} value="width" /><Field name="value" label="Size as measured" required placeholder="4' or 1219" />
           <Choice name="source" label="Measured with" options={sources} value="tape" /><Field name="notes" label="Notes" placeholder="optional: taken at the sill, left side" /><div><button disabled={act.busy}>Add measurement</button></div></form> : null}</details>
         <details><summary>Add a problem</summary><FormExample kind="problem" />{can ? <form style={{ display: 'grid', gap: 8, marginTop: 8 }} onSubmit={addOne('problem')}>
-          <Choice name="space" label="Room" options={roomOpts} blank="(whole site)" />
+          <Choice name="space" label="Room" options={roomOpts} blank="(no room)" />
           <Choice name="category" label="Category" options={form.categories} value="crack" /><Choice name="severity" label="Severity" options={form.severities} value="medium" />
           <Field name="description" label="What" required placeholder="Leak under the sink" /><Field name="location_detail" label="Where exactly" placeholder="below the tap" /><Field name="action_needed" label="Action needed" placeholder="plumber to replace trap" />
           <div><button disabled={act.busy}>Add problem</button></div></form> : null}</details></div>
@@ -202,7 +202,7 @@ export function Visit() {
       : <p className="muted">None yet.</p>}
     <h2>Problems found on this visit ({obs.length})</h2>
     {obs.length ? <table><tbody><tr><th>Room</th><th>Category</th><th>Severity</th><th>What</th><th>Where</th><th>Action</th><th>Fixed by</th><th>Status</th><th></th></tr>
-      {obs.map((o) => <tr key={o.id}><td>{o.room ?? 'whole site'}</td><td>{words(o.category)}</td><td>{o.severity}</td><td>{o.description}</td><td>{o.location_detail ?? ''}</td>
+      {obs.map((o) => <tr key={o.id}><td>{o.room ?? '—'}</td><td>{words(o.category)}</td><td>{o.severity}</td><td>{o.description}</td><td>{o.location_detail ?? ''}</td>
         <td>{o.action_needed ?? ''}</td>
         <td>{o.task ? <Link to={`${base}/tasks/${o.task.no}`} className="small">#{o.task.no} {o.task.name}</Link> : <span className="muted">—</span>}</td>
         <td>{words(o.status)}</td><td>{can ? del('problem', o.id) : null}</td></tr>)}</tbody></table>

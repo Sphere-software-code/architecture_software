@@ -74,7 +74,8 @@ export function TaskPage() {
       <p className="small muted" style={{ margin: '8px 0 0' }}>{STATUSES.map((s, i) => <Fragment key={s}>{i ? ' · ' : ''}<b>{STATUS_TEXT[s]}</b>: {STATUS_HELP[s]}</Fragment>)}</p></div> : null}
 
     <div className="card"><dl>
-      <dt>Stage</dt><dd>{t.stage ?? '—'}</dd><dt>Trade</dt><dd>{t.trade ?? '—'}</dd><dt>Room</dt><dd>{t.room ?? 'whole project'}</dd>
+      <dt>Stage</dt><dd>{t.stage ?? '—'}</dd><dt>Trade</dt><dd>{t.trade ?? '—'}</dd><dt>Room</dt><dd>{t.room ?? '—'}</dd>
+      {t.room ? null : <><dt>Applies to</dt><dd><span className="muted">the whole project, not one room</span></dd></>}
       <dt>Owner</dt><dd>{t.owner ?? <span className="muted">none: project leads get its alerts</span>}</dd>
       <dt>Planned</dt><dd>{t.planned_start ? fmtDate(t.planned_start) : '—'}{t.planned_end ? ` → ${fmtDate(t.planned_end)}` : ''}</dd>
       <dt>Actual</dt><dd>{t.actual_start ? fmtDate(t.actual_start) : '—'}{t.actual_end ? ` → ${fmtDate(t.actual_end)}` : ''}</dd>
@@ -156,7 +157,7 @@ function FixesProblems({ base, problems }: { base: string; problems: Data['probl
   const open = problems.filter((o) => o.status === 'open' || o.status === 'in_progress').length;
   return <div className="card"><div className="label-mono">Problems it fixes · {open ? `${open} still open` : 'all closed'}</div>
     <table className="mt-2"><tbody><tr><th>What</th><th>Room</th><th>Severity</th><th>Found</th><th>Status</th></tr>
-      {problems.map((o) => <tr key={o.id}><td>{o.description}</td><td>{o.room ?? 'whole site'}</td><td>{o.severity}</td>
+      {problems.map((o) => <tr key={o.id}><td>{o.description}</td><td>{o.room ?? '—'}</td><td>{o.severity}</td>
         <td><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td><td>{words(o.status)}</td></tr>)}</tbody></table>
     <p className="mt-2 mb-0 text-[13px] text-muted">{open ? 'The task can\'t be marked done until these are resolved (or won\'t fix). ' : ''}Change them on <Link to={`${base}/problems`}>Problems</Link>.</p></div>;
 }
