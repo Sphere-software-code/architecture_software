@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
-import { addButton, addDialog, avatar, dbMessage, errorBox, fmtDate, inDays, input, label, okBox, page, segments, select, stageLine, textarea, type Html, projectBar } from './ui.ts';
+import { addButton, addDialog, avatar, dbMessage, errorBox, fmtDate, inDays, input, label, okBox, page, segments, select, stageLine, textarea, type Html, projectBar, PROJECT_STATUSES, projectStatusText } from './ui.ts';
 import { canEdit, current } from './access.ts';
 import { icon } from './icons.ts';
 import { nextButton, taskPill, todoBar } from './moves.ts';
@@ -120,14 +120,14 @@ export function projectRoutes(pool: pg.Pool, store: LocalStore): Hono {
 <div class="px-4 pt-4 pb-3.5"><div class="flex items-start justify-between gap-3"><div class="display min-w-0 text-[20px]">${r.name}</div>${icon('chevron', 18, false, 'mt-1 text-muted')}</div>
 <div class="mt-1 truncate text-[14px] text-muted">${[r.client, r.city, r.project_type].filter(Boolean).join(' · ') || r.code}</div>
 ${segments(r.stage_marks, 'mt-3.5')}<div class="mt-2 flex items-baseline justify-between gap-3 text-[14px]"><span class="min-w-0 truncate">${stageLine(r)}</span>
-${(() => { const side = r.target_handover_date ? `Handover ${fmtDate(r.target_handover_date)}` : r.status !== 'active' ? r.status.replaceAll('_', ' ') : '';
+${(() => { const side = r.target_handover_date ? `Handover ${fmtDate(r.target_handover_date)}` : r.status !== 'active' ? projectStatusText(r.status) : '';
   return side ? html`<span class="shrink-0 text-[13px] text-muted">${side}</span>` : ''; })()}</div></div>
 <div class="mt-auto grid grid-cols-4 divide-x divide-line border-t border-line">${stat(Number(r.done), 'Done')}${stat(Number(r.pending), 'Pending')}${stat(Number(r.late), 'Overdue', 'text-late')}${stat(Number(r.open_problems), 'Open problems', 'text-wait')}</div></a>`;
     const body = html`<div class="head"><h1>Projects</h1>${ctx?.access.createProject !== false ? addButton('New project') : ''}</div>
 ${okBox(c.req.query('ok'))}
 ${all.length ? html`${label(ctx?.access.allProjects === false ? 'Your projects' : 'Across the studio', new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()))}
 <div class="sheet mb-7 grid grid-cols-2 divide-line max-sm:divide-y sm:grid-cols-4 sm:divide-x">${stat(sum('done'), 'Tasks done')}${stat(sum('pending'), 'Pending')}${stat(sum('late'), 'Overdue', 'text-late')}${stat(sum('open_problems'), 'Open problems', 'text-wait')}</div>
-<div class="mb-3 flex flex-wrap items-center justify-between gap-2">${label('Project by project')}<div class="flex flex-wrap gap-1.5">${pillLink('', 'All', all.length)}${statuses.length > 1 ? statuses.map((st) => pillLink(st, st.replaceAll('_', ' ').replace(/^./, (x) => x.toUpperCase()), all.filter((r) => r.status === st).length)) : ''}</div></div>
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">${label('Project by project')}<div class="flex flex-wrap gap-1.5">${pillLink('', 'All', all.length)}${statuses.length > 1 ? statuses.map((st) => pillLink(st, projectStatusText(st), all.filter((r) => r.status === st).length)) : ''}</div></div>
 <div class="grid gap-4 md:grid-cols-2">${rows.map(cardOf)}</div>`
   : html`<div class="sheet p-10 text-center"><p class="display text-[20px]">${ctx?.access.allProjects === false ? 'You are not on a project yet' : 'No projects yet'}</p>
 <p class="text-muted">${ctx?.access.allProjects === false ? 'The project lead adds you on the Team section of a project.' : 'Add the first one to start planning it.'}</p>${ctx?.access.createProject !== false ? addButton('New project') : ''}</div>`}
@@ -252,6 +252,27 @@ ${p.notes ? html`<div class="col-span-2 border-t border-line pt-3 text-[14px] te
       return c.redirect(`/projects/${encodeURIComponent(code)}?ok=${encodeURIComponent('Saved.')}`);
     } catch (e) {
       return c.html(page(`Edit ${p.code}`, 'projects', html`<h1>Edit ${p.code}</h1>${await projectForm(f, `/projects/${encodeURIComponent(p.code)}/edit`, 'Save changes', dbMessage(e))}`), 400);
+    }
+  });
+
+  // One-click status change from the menu in the project header. Returns to the page it was changed from.
+  app.post('/:code/edit/status', async (c) => {
+    const p = await findProject(c.req.param('code'));
+    if (!p) return c.notFound();
+    const base = `/projects/${encodeURIComponent(p.code)}`;
+    let back = base;
+    try {
+      const from = new URL(c.req.header('referer') ?? '');
+      if (from.pathname === base || from.pathname.startsWith(`${base}/`)) back = from.pathname;
+    } catch { /* no referer: the overview */ }
+    const status = String((await c.req.parseBody()).status ?? '');
+    if (!PROJECT_STATUSES.some(([k]) => k === status)) return c.redirect(`${back}?err=${encodeURIComponent('That is not a status a project can have.')}`);
+    if (status === p.status) return c.redirect(back);
+    try {
+      await pool.query('UPDATE project SET status = $1 WHERE id = $2', [status, p.id]);
+      return c.redirect(`${back}?ok=${encodeURIComponent(`Status changed to ${projectStatusText(status)}.`)}`);
+    } catch (e) {
+      return c.redirect(`${back}?err=${encodeURIComponent(dbMessage(e))}`);
     }
   });
 

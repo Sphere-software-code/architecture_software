@@ -116,6 +116,25 @@ export const stageLine = (p: Record<string, any>) => p.stage_now
   ? html`<span class="font-mono text-[12px] text-muted">${String(p.stage_now_no).padStart(2, '0')}</span> <span class="font-medium">${p.stage_now}</span>`
   : html`<span class="text-muted">${Number(p.stages_done) ? `${p.stages_done} of ${p.stages_total} stages done` : 'No stage started'}</span>`;
 
+/** Where a project stands with its client, in the order it usually moves. Same values as project.status in the database. */
+export const PROJECT_STATUSES: [string, string, string, string][] = [
+  ['enquiry', 'Enquiry', 'asked about work, not signed yet', 'tone-wait'],
+  ['active', 'Client', 'signed: work is under way', 'tone-ok'],
+  ['on_hold', 'On hold', 'paused for now', 'tone-plain'],
+  ['completed', 'Completed', 'handed over', 'tone-info'],
+  ['cancelled', 'Cancelled', 'did not go ahead', 'tone-late'],
+];
+export const projectStatusText = (status: string) => PROJECT_STATUSES.find(([k]) => k === status)?.[1] ?? status.replaceAll('_', ' ');
+
+/** The project's status as a pill; for those who may edit the project it opens a menu that changes it in one click. */
+function statusSwitch(p: Record<string, any>, base: string, canChange: boolean): Html {
+  const tone = PROJECT_STATUSES.find(([k]) => k === p.status)?.[3] ?? 'tone-plain';
+  const pill = html`<span class="pill ${tone}">${projectStatusText(p.status)}</span>`;
+  if (!canChange) return pill;
+  return html`<details class="relative" data-menu><summary class="btn light min-h-8 gap-1.5 px-2 list-none [&::-webkit-details-marker]:hidden" aria-label="Change status: now ${projectStatusText(p.status)}">${pill}${icon('chevron', 14, false, 'rotate-90 text-muted')}</summary>
+<form method="post" action="${base}/edit/status" class="menu">${PROJECT_STATUSES.map(([k, text, note]) => html`<button name="status" value="${k}" ${k === p.status ? raw('aria-current="true"') : ''}>${text}<small>${k === p.status ? 'current' : note}</small></button>`)}</form></details>`;
+}
+
 /** The top of every project page: back link, name, client and site, stage progress, then the sections bar. */
 export function projectBar(p: Record<string, any>, extra?: Html | string): Html {
   const base = `/projects/${encodeURIComponent(p.code)}`;
@@ -141,7 +160,8 @@ export function projectBar(p: Record<string, any>, extra?: Html | string): Html 
 <div class="mt-3 flex items-start justify-between gap-3"><div class="min-w-0"><div class="display text-[30px] lg:text-[34px]">${p.name}</div>
 <div class="mt-1.5 text-[15px]">${[p.client_name, [p.site_address, p.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || html`<span class="text-muted">No client or site yet</span>`}</div>
 ${facts.length ? html`<div class="mt-0.5 text-[13px] text-muted">${facts.join(' · ')}</div>` : ''}</div>
-<div class="flex shrink-0 items-center gap-2"><span class="code">${p.code}</span>
+<div class="flex shrink-0 flex-wrap items-center justify-end gap-2"><span class="code">${p.code}</span>
+${statusSwitch(p, base, a.editProject)}
 ${can.length ? html`<details class="relative" data-menu><summary class="btn list-none [&::-webkit-details-marker]:hidden">${icon('plus', 16)}Add</summary>
 <div class="menu">${can.map(([href, label, note]) => html`<a href="${base}/${href}">${label}<small>${note}</small></a>`)}</div></details>` : ''}</div></div>
 <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">${segments(p.stage_marks, 'w-[150px]')}${stageLine(p)}

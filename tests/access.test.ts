@@ -32,6 +32,8 @@ test('a site supervisor records the site and moves only their own tasks', async 
   assert.equal(await ok('site_supervisor', 'POST', 'drawings'), false);
   assert.equal(await ok('site_supervisor', 'POST', 'team'), false);
   assert.equal(await ok('site_supervisor', 'POST', 'edit'), false);
+  assert.equal(await ok('site_supervisor', 'POST', 'edit/status'), false, 'switching the project status');
+  assert.ok(await ok('project_lead', 'POST', 'edit/status'));
   assert.equal(await ok('site_supervisor', 'GET', 'vendors'), false, 'vendors section not on their screen');
   assert.ok(await ok('site_supervisor', 'GET', 'drawings'));
 });
