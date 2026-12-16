@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { html, raw } from 'hono/html';
 import { accessOf, canEdit, current, type Tab } from './access.ts';
 import { icon } from './icons.ts';
-import { PROJECT_STATUSES, projectStatusText } from './shared.ts';
+import { PROJECT_STATUSES, PROJECT_TABS, projectStatusText } from './shared.ts';
 export { PROJECT_STATUSES, projectStatusText };
 
 type Html = ReturnType<typeof html>;
@@ -98,8 +98,7 @@ export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).m
 
 /** Project name and the menu of its sections, shown at the top of every project screen. */
 /** The project's parts, in the order the user asked for (12-15). Each role sees the ones it has, in this order. */
-const TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['team', 'Team', 'team'], ['stages', 'Stages', 'stages'], ['visits', 'Site visits', 'visits'],
-  ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'], ['tasks', 'Tasks', 'tasks'], ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings']];
+const TABS: [Tab, string, string][] = PROJECT_TABS;
 const TAB_JS = `{const nav=document.currentScript.previousElementSibling,path=location.pathname;let best=null,len=-1;
 for(const a of nav.querySelectorAll('a')){const h=a.getAttribute('href'),m=a.dataset.also;
 const hit=a.dataset.tab===''?path===h:(path===h||path.startsWith(h+'/')||(m&&path.startsWith(m)));

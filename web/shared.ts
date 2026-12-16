@@ -115,7 +115,8 @@ export const canTickTodoFor = (a: Access, meId: number, todoPersonId: number | s
   return mine != null && Number(mine) === meId;
 };
 
-/** A project's sections, in the order the user asked for (12-15): [path under the project, tab name, icon]. */
-export const PROJECT_TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['team', 'Team', 'team'], ['stages', 'Stages', 'stages'],
-  ['visits', 'Site visits', 'visits'], ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'], ['tasks', 'Tasks', 'tasks'],
-  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings'], ['messages', 'Messages', 'messages']];
+/** A project's sections, in the order the user asked for (12-15; on 12-16 Team moved last and Tasks into its place):
+ * [path under the project, tab name, icon]. */
+export const PROJECT_TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['tasks', 'Tasks', 'tasks'], ['stages', 'Stages', 'stages'],
+  ['visits', 'Site visits', 'visits'], ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'],
+  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings'], ['messages', 'Messages', 'messages'], ['team', 'Team', 'team']];
