@@ -73,7 +73,7 @@ test('adding a to-do to a finished task moves it back to in progress; verified t
   });
 });
 
-test('a to-do can only be given to someone on the project team, and remembers who ticked it', async () => {
+test('a to-do can only be assigned to someone on the project team, and remembers who ticked it', async () => {
   await rolledBack(async (c) => {
     const s = await setup(c, 'TD-5');
     const outsider = (await one<{ id: number }>(c, `INSERT INTO person (full_name, role) VALUES ('Outsider', 'designer') RETURNING id`)).id;
@@ -111,7 +111,7 @@ test('names and to-dos have length limits', async () => {
   });
 });
 
-test('giving a task or to-dos alerts the person once; giving it to yourself alerts nobody', async () => {
+test('assigning a task or to-dos alerts the person once; assigning it to yourself alerts nobody', async () => {
   await rolledBack(async (c) => {
     const s = await setup(c, 'TD-8');
     const made = await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM notification WHERE kind = 'assigned' AND person_id = $1`, [s.designer]);
@@ -124,7 +124,7 @@ test('giving a task or to-dos alerts the person once; giving it to yourself aler
     const alerts = (await c.query(`SELECT person_id, title FROM notification WHERE kind = 'assigned' AND project_id = $1 ORDER BY id`, [s.projectId])).rows;
     assert.equal(alerts.length, 1, 'only the designer, once; the lead gave the to-dos to themselves');
     assert.equal(Number(alerts[0].person_id), s.designer);
-    assert.match(alerts[0].title, /^Lead TD-8 gave you #2 Concept$/);
+    assert.match(alerts[0].title, /^Lead TD-8 assigned you #2 Concept$/);
     await c.query(`SELECT set_config('app.person_id', $1, true)`, [String(s.designer)]);
     await c.query('INSERT INTO task_todo (project_id, task_id, text, person_id) VALUES ($1, $2, $3, $4), ($1, $2, $5, $4)', [s.projectId, s.a, 'Five', s.lead, 'Six']);
     const n = await one<{ n: number }>(c, `SELECT count(*)::int AS n FROM notification WHERE kind = 'assigned' AND person_id = $1`, [s.lead]);

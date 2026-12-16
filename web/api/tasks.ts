@@ -181,7 +181,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
     try {
       const r = await pool.query(`UPDATE task SET owner_person_id = $2 WHERE id = $1 RETURNING (SELECT full_name FROM person WHERE id = $2) AS who`, [t.id, str(f, 'person_id')]);
       const who = r.rows[0]?.who as string | null;
-      return c.json({ ok: who ? `#${t.task_no} given to ${who}: they will see it on their Today page.` : `#${t.task_no} is no longer given to anyone.` });
+      return c.json({ ok: who ? `#${t.task_no} assigned to ${who}. It now appears on their Today page.` : `#${t.task_no} is now unassigned.` });
     } catch (e) { return fail(c, e); }
   }));
 

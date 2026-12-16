@@ -1,4 +1,4 @@
-// One task: who it is given to, its to-dos, moving it, its details (and editing them), what it waits on and what waits
+// One task: who it is assigned to, its to-dos, moving it, its details (and editing them), what it waits on and what waits
 // on it, the people and vendors on it, its alerts and its history. The database enforces the order of work.
 import { Fragment, useRef } from 'react';
 import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
@@ -140,19 +140,19 @@ function VendorOptions({ vendors, tradeId }: { vendors: Vendor[]; tradeId: numbe
     {rest.length ? <optgroup label="Not set up for this trade (the database will refuse)">{rest.map(opt)}</optgroup> : null}</>;
 }
 
-/** "Given to": one button per team member; the owner and project leads only. The person gets an alert. */
+/** "Assigned to": one button per team member; the owner and project leads only. The person gets an alert. */
 function GiveTo({ t, team, url, act }: { t: Task; team: Member[]; url: string; act: Act }) {
-  return <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[14px]"><span className="mr-1 text-muted">Given to</span>
+  return <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[14px]"><span className="mr-1 text-muted">Assigned to</span>
     {team.map((m) => {
       const on = m.id === t.owner_person_id;
       return <form key={m.id} className="m-0" onSubmit={(e) => { e.preventDefault(); if (!act.busy) act.run(() => post(`${url}/owner`, { person_id: on ? '' : m.id })); }}>
-        <button className={`give ${on ? 'on' : ''}`} title={on ? `Take it back from ${m.full_name}` : `Give it to ${m.full_name}`} aria-pressed={on}>{m.full_name}</button></form>;
+        <button className={`give ${on ? 'on' : ''}`} title={on ? `Unassign ${m.full_name}` : `Assign to ${m.full_name}`} aria-pressed={on}>{m.full_name}</button></form>;
     })}
     {team.length ? null : <span className="text-muted">nobody on the team yet: add people on the Team tab</span>}</div>;
 }
 
 /** The task's checklist: tick boxes, who each to-do is for, and (for those who manage tasks) adding and removing. */
-/** The problems given to this task (migration 010): it can't be marked done while any is open. */
+/** The problems linked to this task (migration 010): it can't be marked done while any is open. */
 function FixesProblems({ base, problems }: { base: string; problems: Data['problems'] }) {
   const open = problems.filter((o) => o.status === 'open' || o.status === 'in_progress').length;
   return <div className="card"><div className="label-mono">Problems it fixes · {open ? `${open} still open` : 'all closed'}</div>
@@ -180,7 +180,7 @@ function Todos({ t, todos, team, url, act }: { t: Task; todos: Todo[]; team: Mem
     }}>
       <label>New to-dos <span className="font-normal text-muted">(one per line)</span>
         <textarea name="text" rows={2} maxLength={3000} placeholder={'Measure every room\nPhotograph each wall'} required /></label>
-      <Choice name="person_id" label="Give to" options={team.map((m) => [String(m.id), m.full_name] as [string, string])} blank={t.owner ? `${t.owner} (task owner)` : 'the task owner'} />
+      <Choice name="person_id" label="Assign to" options={team.map((m) => [String(m.id), m.full_name] as [string, string])} blank={t.owner ? `${t.owner} (task owner)` : 'the task owner'} />
       <div><button disabled={act.busy}>Add</button></div></form> : null}
     {todos.length && !locked ? <p className="mt-3 mb-0 text-[13px] text-muted">The first tick starts the task, the last tick finishes it; unticking moves it back to in progress.</p> : null}
   </section>;

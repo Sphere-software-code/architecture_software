@@ -207,7 +207,7 @@ export function Visit() {
         <td>{o.task ? <Link to={`${base}/tasks/${o.task.no}`} className="small">#{o.task.no} {o.task.name}</Link> : <span className="muted">—</span>}</td>
         <td>{words(o.status)}</td><td>{can ? del('problem', o.id) : null}</td></tr>)}</tbody></table>
       : <p className="muted">None yet.</p>}
-    {obs.length ? <p className="small muted">Give a problem to the task that fixes it on <Link to={`${base}/problems`}>Problems</Link>.{v.purpose === 'snag' ? ' Problems found on a snag visit go to the snag task by themselves.' : ''}</p> : null}
+    {obs.length ? <p className="small muted">Link a problem to the task that fixes it on <Link to={`${base}/problems`}>Problems</Link>.{v.purpose === 'snag' ? ' Problems found on a snag visit are linked to the snag task automatically.' : ''}</p> : null}
   </>;
 }
 

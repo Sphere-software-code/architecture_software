@@ -76,7 +76,7 @@ export function Team() {
     </> : null}
     <details className="box small mt-4"><summary>Rules the database keeps</summary>
       <ul>
-        <li>A task's owner must be on this team. Someone not on the team can't be given a task here.</li>
+        <li>A task's owner must be on this team. Someone not on the team can't be assigned a task here.</li>
         <li>When a task with no owner becomes ready to start, the team's current <b>project leads</b> get the alert.</li>
         <li>People who leave are marked "left" with a date, not deleted, so the tasks they did still show who did them.</li>
       </ul>

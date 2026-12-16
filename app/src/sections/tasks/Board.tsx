@@ -31,6 +31,14 @@ export function Board() {
   const act = useActHere();
   const [q] = useSearchParams();
   const view = q.get('view') === 'list' ? 'list' : 'board';
+  // ?owner=none: only the open tasks nobody is assigned to (the Today page links here per project).
+  const unassignedOnly = q.get('owner') === 'none';
+  const unassigned = tasks.filter((t) => t.owner_person_id == null && !['done', 'verified', 'cancelled'].includes(t.status));
+  const shown = unassignedOnly ? unassigned : tasks;
+  const href = (v: string, only: boolean) => {
+    const qs = new URLSearchParams({ ...(v === 'list' ? { view: 'list' } : {}), ...(only ? { owner: 'none' } : {}) }).toString();
+    return `${base}/tasks${qs ? `?${qs}` : ''}`;
+  };
   const mayAdd = can.edit('tasks-add');
   const [adding, setAdding] = useAddDialog();
   const counts = Object.fromEntries(COLUMNS.map(([k]) => [k, tasks.filter((t) => column(t) === k).length]));
@@ -43,10 +51,14 @@ export function Board() {
     <ActResult act={act} />
     {tasks.length ? <>
       <Toolbar left={<><span className="mr-2 inline-flex rounded-md border border-line-strong bg-white p-0.5 align-middle">{(['board', 'list'] as const).map((v) =>
-        <Link key={v} to={`${base}/tasks${v === 'list' ? '?view=list' : ''}`} preventScrollReset
+        <Link key={v} to={href(v, unassignedOnly)} preventScrollReset
           className={`${view === v ? 'bg-fg text-white' : 'text-muted hover:bg-fill'} rounded px-2.5 py-1 text-[13px] font-semibold capitalize hover:no-underline`}>{v}</Link>)}</span>
-        {' '}<b className="text-fg">{tasks.length}</b> tasks · <b className="text-fg">{counts.ready}</b> ready to start · <b className="text-fg">{counts.waiting}</b> waiting</>}>{add}</Toolbar>
-      {view === 'board' ? <BoardView tasks={tasks} base={base} act={act} /> : <ListView tasks={tasks} base={base} act={act} />}
+        {' '}<b className="text-fg">{tasks.length}</b> tasks · <b className="text-fg">{counts.ready}</b> ready to start · <b className="text-fg">{counts.waiting}</b> waiting
+        {unassigned.length || unassignedOnly ? <>{' · '}<Link to={href(view, !unassignedOnly)} preventScrollReset
+          className={`rounded px-2 py-0.5 text-[13px] font-semibold hover:no-underline ${unassignedOnly ? 'bg-fg text-white' : 'border border-line-strong text-fg hover:bg-fill'}`}
+          aria-pressed={unassignedOnly}>{unassignedOnly ? `Unassigned (${unassigned.length}) ✕` : `Unassigned (${unassigned.length})`}</Link></> : null}</>}>{add}</Toolbar>
+      {unassignedOnly && !unassigned.length ? <p className="muted">All open tasks are assigned. <Link to={href(view, false)}>Show all tasks</Link></p>
+        : view === 'board' ? <BoardView tasks={shown} base={base} act={act} /> : <ListView tasks={shown} base={base} act={act} />}
     </> : <Toolbar left="No tasks yet. Start from a template below, or add tasks one by one.">{add}</Toolbar>}
     {mayAdd && form ? <Dialog title="Add a task" open={adding} onClose={() => setAdding(false)}><AddTask tasks={tasks} form={form} base={base} /></Dialog> : null}
     <details className="box" open={!tasks.length}><summary>{tasks.length ? 'Add steps from a template' : 'Start from a template'}</summary>

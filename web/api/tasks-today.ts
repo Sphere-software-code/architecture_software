@@ -1,5 +1,5 @@
 // Today: the first screen after signing in. Everyone gets their own tasks (with to-dos to tick), their alerts and their
-// projects; the rest depends on the role: tasks not given to anyone and what can start (owner, project lead), open
+// projects; the rest depends on the role: unassigned tasks grouped by project and what can start (owner, project lead), open
 // problems on site (site supervisor), drawings not yet on site (designer), tasks still without a vendor (accounts).
 // The number on Today in the menu comes from /api/me (counted in web/session.ts): the same tasks as "Your tasks".
 import type { Hono } from 'hono';
@@ -37,20 +37,29 @@ export function todayApi(api: Hono, { pool }: ApiDeps): void {
                    FROM project p LEFT JOIN client c ON c.id = p.client_id WHERE p.status = 'active' AND ${scope('p.id', 1)} ORDER BY p.id DESC`, [ids]),
     ]);
 
-    // The owner and project leads give out work: open tasks nobody has yet, with the team of each one's project.
-    let giveOut: { total: number; rows: Row[] } | null = null;
+    // The owner and project leads assign work: open tasks nobody has yet, grouped by project (newest project first),
+    // each group with its count, how many can start now, its first five (ready to start first) and its team.
+    type Group = { code: string; name: string; total: number; ready: number; rows: Row[] };
+    let giveOut: { total: number; projects: (Group & { team: Row[] })[] } | null = null;
     if (a.tasks === 'all') {
       const r = await pool.query(`SELECT ${BOARD}, b.project_id::int FROM task_board b JOIN task t ON t.id = b.task_id JOIN project p ON p.id = b.project_id
           WHERE t.owner_person_id IS NULL AND t.status NOT IN ('done','verified','cancelled') AND p.status <> 'closed' AND ${scope('b.project_id', 1)}
           ORDER BY p.id DESC, NOT b.ready_to_start, b.task_no`, [ids]);
-      const shown = c.req.query('give') === 'all' ? r.rows : r.rows.slice(0, 8);
+      const groups = new Map<number, Group>();
+      for (const t of r.rows) {
+        const g: Group = groups.get(t.project_id) ?? { code: t.code, name: t.project, total: 0, ready: 0, rows: [] as Row[] };
+        g.total++;
+        if (t.ready_to_start) g.ready++;
+        if (g.rows.length < 5) g.rows.push(t);
+        groups.set(t.project_id, g);
+      }
       const teams = new Map<number, Row[]>();
-      if (shown.length) {
+      if (groups.size) {
         const t = await pool.query(`SELECT m.project_id::int, m.project_role, pe.id::int, pe.full_name FROM project_member m JOIN person pe ON pe.id = m.person_id
-            WHERE m.left_on IS NULL AND pe.is_active AND m.project_id = ANY($1) ORDER BY pe.full_name`, [[...new Set(shown.map((x) => x.project_id))]]);
+            WHERE m.left_on IS NULL AND pe.is_active AND m.project_id = ANY($1) ORDER BY pe.full_name`, [[...groups.keys()]]);
         for (const m of t.rows) teams.set(m.project_id, [...(teams.get(m.project_id) ?? []), { id: m.id, full_name: m.full_name, project_role: m.project_role }]);
       }
-      giveOut = { total: r.rowCount ?? 0, rows: shown.map((t) => ({ ...t, team: teams.get(t.project_id) ?? [] })) };
+      giveOut = { total: r.rowCount ?? 0, projects: [...groups.entries()].map(([id, g]) => ({ ...g, team: teams.get(id) ?? [] })) };
     }
 
     // The part that depends on the role.

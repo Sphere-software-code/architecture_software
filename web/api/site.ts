@@ -44,7 +44,7 @@ const problemsSql = (where: string) => `
    WHERE o.project_id = $1 ${where} ORDER BY o.status IN ('resolved','wont_fix'), ${SEVERITY_ORDER}, v.visit_date, o.id`;
 
 export function siteApi(api: Hono, { pool }: ApiDeps): void {
-  /** The tasks a problem can be given to: the open ones (a finished task can't take an open problem). */
+  /** The tasks a problem can be linked to: the open ones (a finished task can't take an open problem). */
   const fixTasks = async (projectId: unknown) => (await pool.query(`SELECT task_no, name FROM task
       WHERE project_id = $1 AND status NOT IN ('done', 'verified', 'cancelled') ORDER BY task_no`, [projectId])).rows as { task_no: number; name: string }[];
   const people = async () => (await pool.query('SELECT id::int, full_name FROM person WHERE is_active ORDER BY full_name')).rows as { id: number; full_name: string }[];
@@ -297,7 +297,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
       if (no !== null && !t) return fail(c, `There is no task #${no} on this project.`);
       const r = await pool.query('UPDATE observation SET task_id = $1, updated_at = now() WHERE id = $2 AND project_id = $3', [t?.id ?? null, c.req.param('id'), p.id]);
       if (!r.rowCount) return notFound(c, 'That problem');
-      return c.json({ ok: t ? `Problem given to #${t.task_no} ${t.name}: that task can't be done while it is open.` : 'Problem taken off its task.' });
+      return c.json({ ok: t ? `Problem linked to #${t.task_no} ${t.name}. That task can't be completed while the problem is open.` : 'Problem unlinked from its task.' });
     } catch (e) {
       return fail(c, e);
     }

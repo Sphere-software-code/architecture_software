@@ -170,7 +170,7 @@ export function Problems() {
     <h1>Problems found</h1>
     <ActResult act={act} />
     <p className="muted">{all ? <>All problems. <Link to={`${base}/problems`}>Show only open ones</Link></> : <>Open and in-progress problems, worst first. <Link to={`${base}/problems?all=1`}>Show resolved ones too</Link></>}</p>
-    <p className="small muted">Give a problem to the task that fixes it: that task can't be marked done while the problem is open. Problems found on a snag visit go to the snag task by themselves.</p>
+    <p className="small muted">Link a problem to the task that fixes it: that task can't be completed while the problem is open. Problems found on a snag visit are linked to the snag task automatically.</p>
     <ProblemTable obs={problems} withRoom statuses={statuses} tasks={tasks} act={act} />
     <SevCss />
   </>;
