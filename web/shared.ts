@@ -13,7 +13,7 @@ export const projectStatusText = (status: string) => PROJECT_STATUSES.find(([k])
 // ---------------------------------------------------------------- who may see and change what (web/access.ts uses these)
 // Same split as the studio demo: owner sees everything; a project lead runs the projects they are on; designers and site
 // supervisors work on their own projects and move their own tasks; accounts sees every project and keeps the vendors.
-export type Tab = '' | 'team' | 'stages' | 'visits' | 'rooms' | 'problems' | 'tasks' | 'vendors' | 'drawings';
+export type Tab = '' | 'team' | 'stages' | 'visits' | 'rooms' | 'problems' | 'tasks' | 'vendors' | 'drawings' | 'messages';
 export type Level = 'edit' | 'view';
 
 export interface Access {
@@ -47,7 +47,7 @@ export interface Access {
   tasks: 'all' | 'own';
 }
 
-const ALL_TABS: Tab[] = ['', 'team', 'stages', 'visits', 'rooms', 'problems', 'tasks', 'vendors', 'drawings'];
+const ALL_TABS: Tab[] = ['', 'team', 'stages', 'visits', 'rooms', 'problems', 'tasks', 'vendors', 'drawings', 'messages'];
 
 export const ACCESS: Record<string, Access> = {
   principal: {
@@ -66,21 +66,21 @@ export const ACCESS: Record<string, Access> = {
     label: 'Designer', short: 'Their projects: drawings and design',
     sees: 'The projects they are on. They add and revise drawings, record site visits, and move their own tasks.',
     allProjects: false, createProject: false, money: false, editProject: false, people: 'none', vendorList: 'view',
-    tabs: ['', 'tasks', 'drawings', 'visits', 'rooms', 'problems', 'stages', 'team'],
+    tabs: ['', 'tasks', 'drawings', 'visits', 'rooms', 'problems', 'stages', 'team', 'messages'],
     team: 'view', stages: 'view', site: 'edit', drawings: 'edit', vendors: 'view', tasks: 'own',
   },
   site_supervisor: {
     label: 'Site supervisor', short: 'Their own sites',
     sees: 'The projects they are on: site visits, rooms, sizes and problems to record, their own tasks to move, and the drawings issued for site.',
     allProjects: false, createProject: false, money: false, editProject: false, people: 'none', vendorList: 'view',
-    tabs: ['', 'tasks', 'visits', 'rooms', 'problems', 'drawings', 'stages', 'team'],
+    tabs: ['', 'tasks', 'visits', 'rooms', 'problems', 'drawings', 'stages', 'team', 'messages'],
     team: 'view', stages: 'view', site: 'edit', drawings: 'view', vendors: 'view', tasks: 'own',
   },
   accounts: {
     label: 'Accounts', short: 'Vendors across every project',
     sees: 'Every project to look at. They keep the vendor list, put vendors on tasks, and move their own tasks.',
     allProjects: true, createProject: false, money: true, editProject: false, people: 'view', vendorList: 'edit',
-    tabs: ['', 'tasks', 'vendors', 'stages', 'team'],
+    tabs: ['', 'tasks', 'vendors', 'stages', 'team', 'messages'],
     team: 'view', stages: 'view', site: 'view', drawings: 'view', vendors: 'edit', tasks: 'own',
   },
 };
@@ -97,7 +97,8 @@ export function sectionOf(rest: string): Tab | 'edit' | null {
   return (ALL_TABS as string[]).includes(seg) ? (seg as Tab) : null;
 }
 
-export const levelOf = (a: Access, s: Tab): Level => (s === '' ? 'view' : s === 'tasks' ? (a.tasks === 'all' ? 'edit' : 'view')
+// Messages (migration 011): everyone who sees a project writes there; the database checks they are on its team.
+export const levelOf = (a: Access, s: Tab): Level => (s === '' ? 'view' : s === 'messages' ? 'edit' : s === 'tasks' ? (a.tasks === 'all' ? 'edit' : 'view')
   : s === 'visits' || s === 'rooms' || s === 'problems' ? a.site : a[s]);
 
 
@@ -117,4 +118,4 @@ export const canTickTodoFor = (a: Access, meId: number, todoPersonId: number | s
 /** A project's sections, in the order the user asked for (12-15): [path under the project, tab name, icon]. */
 export const PROJECT_TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['team', 'Team', 'team'], ['stages', 'Stages', 'stages'],
   ['visits', 'Site visits', 'visits'], ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'], ['tasks', 'Tasks', 'tasks'],
-  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings']];
+  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings'], ['messages', 'Messages', 'messages']];

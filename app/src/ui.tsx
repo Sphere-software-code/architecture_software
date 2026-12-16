@@ -32,7 +32,7 @@ export type ProjectHead = {
   carpet_area_sqft: number | null; budget_amount: number | null; start_date: string | null; target_handover_date: string | null; notes: string | null;
   stage_marks: string; stage_now: string | null; stage_now_no: number | null; stages_done: number; stages_total: number;
   ready_tasks: number; open_problems: number;
-  counts: { team: number; visits: number; rooms: number; tasks: number; vendors: number; drawings: number };
+  counts: { team: number; visits: number; rooms: number; tasks: number; vendors: number; drawings: number; messages: number };
 };
 /** The project of the page (inside /projects/:code); it reloads after every change, so its counts stay right. */
 export const useProject = () => useRouteLoaderData('project') as ProjectHead;

@@ -10,6 +10,7 @@ import { TASKS_CSS } from './css.ts';
 import { useActHere } from './act.ts';
 import { TaskFields, type Lists, type Member } from './TaskFields.tsx';
 import { TodoRow, type Todo } from './Todo.tsx';
+import { TaskMessages, type Message, type Tellable } from '../messages/Messages.tsx';
 
 type Task = {
   task_no: number; name: string; status: string; stage_id: number | null; trade_id: number | null; space_id: number | null; owner_person_id: number | null;
@@ -24,6 +25,7 @@ type Data = {
   alerts: { title: string; body: string | null; created_at: string; full_name: string }[];
   history: { occurred_at: string; what: string; full_name: string | null }[];
   vendors: Vendor[]; form: Omit<Lists, 'team'> | null;
+  messages: Message[]; tell: Tellable[];
   problems: { id: number; description: string; severity: string; status: string; room: string | null; site_visit_id: number; visit_date: string }[];
   near: { prev: { no: number; name: string } | null; next: { no: number; name: string } | null };
 };
@@ -86,6 +88,8 @@ export function TaskPage() {
           if (out && editRef.current) editRef.current.open = false;
         }}><TaskFields lists={{ ...d.form, team: d.team }} f={t} full /><div><button disabled={act.busy}>Save</button></div></form></details> : null}
     </div>
+
+    <TaskMessages base={base} taskNo={t.task_no} messages={d.messages} tell={d.tell} act={act} />
 
     <h2>Waits on ({d.prereqs.length})</h2>
     {d.prereqs.length ? <table><tbody><tr><th>#</th><th>Task</th><th>Status</th><th></th></tr>{d.prereqs.map((x) => <tr key={x.task_no}>{statusCells(x)}

@@ -30,7 +30,7 @@ export function todayApi(api: Hono, { pool }: ApiDeps): void {
       pool.query(`SELECT ${BOARD} FROM task_board b JOIN task t ON t.id = b.task_id JOIN project p ON p.id = b.project_id
                    WHERE t.owner_person_id = $1 AND t.status = 'done' AND (t.done_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date
                      AND ${scope('b.project_id', 2)} ORDER BY t.done_at DESC`, [me.id, ids]),
-      pool.query(`SELECT n.id::int, n.title, n.body, n.created_at, n.read_at, p.code, t.task_no FROM notification n JOIN project p ON p.id = n.project_id
+      pool.query(`SELECT n.id::int, n.title, n.body, n.created_at, n.read_at, p.code, t.task_no, n.message_id::int FROM notification n JOIN project p ON p.id = n.project_id
                     LEFT JOIN task t ON t.id = n.task_id WHERE n.person_id = $1 ORDER BY n.created_at DESC LIMIT 6`, [me.id]),
       pool.query(`SELECT p.code, p.name, p.city, p.target_handover_date, c.name AS client, ${PROJECT_EXTRAS},
                    (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status NOT IN ('done','verified','cancelled') AND t.planned_end < current_date)::int AS late

@@ -225,6 +225,7 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   task_dependency_pkey: 'That is already a prerequisite of this task.',
   task_participant_project_id_person_id_fkey: 'Only people on the project team can be put on a task.',
   project_stage_check: 'A planned end is before its planned start.',
+  message_body_length: 'A message can be at most 4,000 characters: split it in two.',
   project_stage_check1: 'An actual end is before its actual start.',
 };
 
