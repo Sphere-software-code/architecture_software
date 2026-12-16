@@ -1,15 +1,17 @@
-// Section 1: projects. List, add, edit, and a project page that shows every part a project has.
+// Section 1: projects. Edit, and a project page that shows every part a project has. The list and adding a project
+// are drawn by the React app (app/src/pages/Projects.tsx) from /api/projects (web/api.ts).
 import type { LocalStore } from '../scripts/lib/storage.ts';
 import { addFileRoutes, fileService } from './files.ts';
 import { Hono } from 'hono';
 import { html } from 'hono/html';
 import type pg from 'pg';
 import { allowed, loadVocab, type Vocab } from '../scripts/lib/vocab.ts';
-import { addButton, addDialog, avatar, dbMessage, errorBox, fmtDate, inDays, input, label, okBox, page, segments, select, stageLine, textarea, type Html, projectBar, PROJECT_STATUSES, projectStatusText } from './ui.ts';
+import { avatar, dbMessage, errorBox, fmtDate, inDays, input, label, okBox, page, select, textarea, type Html, projectBar, PROJECT_STATUSES, projectStatusText } from './ui.ts';
 import { canEdit, current } from './access.ts';
 import { icon } from './icons.ts';
 import { nextButton, taskPill, todoBar } from './moves.ts';
-import { PROJECT_EXTRAS, findProject as lookup } from './data.ts';
+import { findProject as lookup } from './data.ts';
+import { saveProject } from './api/projects.ts';
 import { addTeamRoutes } from './team.ts';
 import { addStageRoutes } from './stages.ts';
 import { addVisitRoutes } from './visits.ts';
@@ -68,82 +70,7 @@ export function projectRoutes(pool: pg.Pool, store: LocalStore): Hono {
 </form>`;
   }
 
-  /** Writes the form into project (insert when id is null). Returns the project code. */
-  async function save(f: Form, id: number | null): Promise<string> {
-    const code = str(f, 'code');
-    const name = str(f, 'name');
-    if (!code || !name) throw new Error('Code and project name are required.');
-    const c = await pool.connect();
-    try {
-      await c.query('BEGIN');
-      let clientId: number | null = f.client_id ? Number(f.client_id) : null;
-      const newClient = str(f, 'new_client');
-      if (newClient) clientId = (await c.query('INSERT INTO client (name) VALUES ($1) RETURNING id', [newClient])).rows[0].id;
-      const values = [code, name, clientId, f.project_type || 'residential', f.status || 'active', str(f, 'city'), str(f, 'site_address'),
-        str(f, 'carpet_area_sqft'), str(f, 'budget_amount'), str(f, 'start_date'), str(f, 'target_handover_date'), str(f, 'notes')];
-      if (id == null) {
-        await c.query(`INSERT INTO project (code, name, client_id, project_type, status, city, site_address, carpet_area_sqft, budget_amount,
-                         start_date, target_handover_date, notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, values);
-      } else {
-        await c.query(`UPDATE project SET code=$1, name=$2, client_id=$3, project_type=$4, status=$5, city=$6, site_address=$7,
-                         carpet_area_sqft=$8, budget_amount=$9, start_date=$10, target_handover_date=$11, notes=$12 WHERE id=$13`, [...values, id]);
-      }
-      await c.query('COMMIT');
-      return code;
-    } catch (e) {
-      await c.query('ROLLBACK');
-      throw e;
-    } finally {
-      c.release();
-    }
-  }
-
   const findProject = (code: string) => lookup(pool, code);
-
-  app.get('/', async (c) => {
-    const ctx = current();
-    const ids = ctx?.projectIds ?? null;
-    const all = (await pool.query(`
-      SELECT p.code, p.name, p.status, p.project_type, p.city, p.target_handover_date, c.name AS client, ${PROJECT_EXTRAS},
-             (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status IN ('done','verified')) AS done,
-             (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status NOT IN ('done','verified','cancelled')) AS pending,
-             (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status NOT IN ('done','verified','cancelled') AND t.planned_end < current_date) AS late
-        FROM project p LEFT JOIN client c ON c.id = p.client_id
-       WHERE $1::bigint[] IS NULL OR p.id = ANY($1) ORDER BY p.id DESC`, [ids])).rows;
-    const statuses = [...new Set(all.map((r) => r.status as string))];
-    const show = statuses.includes(c.req.query('status') ?? '') ? c.req.query('status')! : '';
-    const rows = show ? all.filter((r) => r.status === show) : all;
-    const sum = (k: string) => all.reduce((t, r) => t + Number(r[k]), 0);
-    const stat = (n: number, text: string, tone = '') => html`<div class="px-3.5 py-3"><div class="display text-[24px] tabular-nums ${n && tone ? tone : ''}">${n}</div><div class="mt-0.5 text-[12.5px] leading-tight text-muted">${text}</div></div>`;
-    const pillLink = (key: string, text: string, n: number) => html`<a href="/projects${key ? `?status=${key}` : ''}" class="${key === show ? 'border-fg bg-fg font-medium text-surface' : 'border-line-strong bg-surface text-fg hover:border-fg'} inline-flex min-h-[34px] items-center rounded-full border px-[13px] text-[13px] whitespace-nowrap no-underline">${text}<span class="ml-1.5 opacity-70">${n}</span></a>`;
-    const cardOf = (r: Record<string, any>) => html`<a href="/projects/${encodeURIComponent(r.code)}" class="sheet flex flex-col text-fg no-underline transition hover:border-line-strong hover:shadow-[0_4px_14px_rgba(18,24,38,.08)]">
-<div class="px-4 pt-4 pb-3.5"><div class="flex items-start justify-between gap-3"><div class="display min-w-0 text-[20px]">${r.name}</div>${icon('chevron', 18, false, 'mt-1 text-muted')}</div>
-<div class="mt-1 truncate text-[14px] text-muted">${[r.client, r.city, r.project_type].filter(Boolean).join(' · ') || r.code}</div>
-${segments(r.stage_marks, 'mt-3.5')}<div class="mt-2 flex items-baseline justify-between gap-3 text-[14px]"><span class="min-w-0 truncate">${stageLine(r)}</span>
-${(() => { const side = r.target_handover_date ? `Handover ${fmtDate(r.target_handover_date)}` : r.status !== 'active' ? projectStatusText(r.status) : '';
-  return side ? html`<span class="shrink-0 text-[13px] text-muted">${side}</span>` : ''; })()}</div></div>
-<div class="mt-auto grid grid-cols-4 divide-x divide-line border-t border-line">${stat(Number(r.done), 'Done')}${stat(Number(r.pending), 'Pending')}${stat(Number(r.late), 'Overdue', 'text-late')}${stat(Number(r.open_problems), 'Open problems', 'text-wait')}</div></a>`;
-    const body = html`<div class="head"><h1>Projects</h1>${ctx?.access.createProject !== false ? addButton('New project') : ''}</div>
-${okBox(c.req.query('ok'))}
-${all.length ? html`${label(ctx?.access.allProjects === false ? 'Your projects' : 'Across the studio', new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()))}
-<div class="sheet mb-7 grid grid-cols-2 divide-line max-sm:divide-y sm:grid-cols-4 sm:divide-x">${stat(sum('done'), 'Tasks done')}${stat(sum('pending'), 'Pending')}${stat(sum('late'), 'Overdue', 'text-late')}${stat(sum('open_problems'), 'Open problems', 'text-wait')}</div>
-<div class="mb-3 flex flex-wrap items-center justify-between gap-2">${label('Project by project')}<div class="flex flex-wrap gap-1.5">${pillLink('', 'All', all.length)}${statuses.length > 1 ? statuses.map((st) => pillLink(st, projectStatusText(st), all.filter((r) => r.status === st).length)) : ''}</div></div>
-<div class="grid gap-4 md:grid-cols-2">${rows.map(cardOf)}</div>`
-  : html`<div class="sheet p-10 text-center"><p class="display text-[20px]">${ctx?.access.allProjects === false ? 'You are not on a project yet' : 'No projects yet'}</p>
-<p class="text-muted">${ctx?.access.allProjects === false ? 'The project lead adds you on the Team section of a project.' : 'Add the first one to start planning it.'}</p>${ctx?.access.createProject !== false ? addButton('New project') : ''}</div>`}
-${ctx?.access.createProject !== false ? addDialog('New project', await projectForm({}, '/projects', 'Add project'), !all.length) : ''}`;
-    return c.html(page('Projects', 'projects', body));
-  });
-
-  app.post('/', async (c) => {
-    const f = (await c.req.parseBody()) as Form;
-    try {
-      const code = await save(f, null);
-      return c.redirect(`/projects/${encodeURIComponent(code)}?ok=${encodeURIComponent('Project added.')}`);
-    } catch (e) {
-      return c.html(page('Projects', 'projects', html`<h1>Add a project</h1>${await projectForm(f, '/projects', 'Add project', dbMessage(e))}`), 400);
-    }
-  });
 
   app.get('/:code', async (c) => {
     const p = await findProject(c.req.param('code'));
@@ -248,7 +175,7 @@ ${p.notes ? html`<div class="col-span-2 border-t border-line pt-3 text-[14px] te
     if (!p) return c.notFound();
     const f = (await c.req.parseBody()) as Form;
     try {
-      const code = await save(f, p.id);
+      const code = await saveProject(pool, f, p.id);
       return c.redirect(`/projects/${encodeURIComponent(code)}?ok=${encodeURIComponent('Saved.')}`);
     } catch (e) {
       return c.html(page(`Edit ${p.code}`, 'projects', html`<h1>Edit ${p.code}</h1>${await projectForm(f, `/projects/${encodeURIComponent(p.code)}/edit`, 'Save changes', dbMessage(e))}`), 400);

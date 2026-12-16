@@ -15,7 +15,7 @@ const COOKIE = 'as_person';
 /** The person id in the sign-in cookie, or 0 when it is missing or not a sane id (forged cookies get the sign-in page, not an error). */
 const cookieId = (v: string | undefined) => (v && /^[1-9][0-9]{0,14}$/.test(v) ? Number(v) : 0);
 /** Paths open before signing in. */
-const OPEN = (path: string) => path === '/signin' || path === '/signin/first' || path === '/app.css' || path.startsWith('/fonts/') || PWA_OPEN(path);
+const OPEN = (path: string) => path === '/signin' || path === '/signin/first' || path === '/app.css' || path.startsWith('/fonts/') || path.startsWith('/app/assets/') || PWA_OPEN(path);
 
 /** Where a refused change goes back to: the page it came from on this site, else the section's own page. */
 function backPath(c: Context, fallback: string): string {
@@ -80,11 +80,14 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
   });
 
   app.use('*', async (c, next) => {
-    const path = c.req.path;
-    if (OPEN(path)) return next();
+    if (OPEN(c.req.path)) return next();
+    // The React app's API (web/api.ts) is judged exactly as the page with the same address: /api/projects/X/tasks is
+    // /projects/X/tasks. Its answers are JSON: 401 when nobody is signed in, 403 with the reason when the role may not.
+    const api = c.req.path === '/api' || c.req.path.startsWith('/api/');
+    const path = api ? c.req.path.slice(4) || '/' : c.req.path;
     const id = cookieId(getCookie(c, COOKIE));
     const me = id ? ((await pool.query('SELECT id, full_name, role FROM person WHERE id = $1 AND is_active', [id])).rows[0] as Me | undefined) : undefined;
-    if (!me) return c.redirect('/signin');
+    if (!me) return api ? c.json({ error: 'Pick who you are first.', signin: true }, 401) : c.redirect('/signin');
     me.id = Number(me.id);
     const access = accessOf(me.role);
     const projectIds = await visibleProjectIds(pool, me, access);
@@ -103,6 +106,7 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
         const p = await findProject(pool, decodeURIComponent(m[1]));
         fallback = p ? `/projects/${encodeURIComponent(p.code)}` : '/projects';
         if (p && projectIds && !projectIds.includes(Number(p.id))) {
+          if (api) return c.json({ error: `You are not on the team of ${p.name}, so you can't open it. The project lead can add you to its team.`, notYours: true }, 403);
           return c.html(page('Not your project', 'projects', html`<h1>Not one of your projects</h1>
 <p class="text-muted">You are not on the team of <b>${p.name}</b>, so you can't open it. The project lead can add you to its team.</p>
 <p><a href="/projects">Your projects</a></p>`), 403);
@@ -116,6 +120,7 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
         verdict = checkTopRequest(access, c.req.method, path);
       }
       if (!verdict.ok) {
+        if (api) return c.json({ error: verdict.why }, 403);
         if (write) return c.redirect(say(backPath(c, fallback), 'err', verdict.why));
         return c.html(page('Not open to you', 'projects', html`<h1>Not open to you</h1><p class="text-muted">${verdict.why}</p>
 <p><a href="${fallback}">Go back</a></p>`), 403);

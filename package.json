@@ -10,15 +10,16 @@
     "seed": "node --env-file-if-exists=.env scripts/seed.ts",
     "db:setup": "npm run migrate && npm run seed",
     "test": "node --env-file-if-exists=.env scripts/migrate.ts --test && node --env-file-if-exists=.env scripts/seed.ts --test && node --env-file-if-exists=.env --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p app",
     "form": "node --env-file-if-exists=.env scripts/form.ts",
     "excel-template": "node --env-file-if-exists=.env scripts/excel-template.ts",
     "import-excel": "node --env-file-if-exists=.env scripts/import-excel.ts",
     "paste": "node --env-file-if-exists=.env scripts/paste.ts",
     "add-project": "node --env-file-if-exists=.env scripts/add-project.ts",
-    "web": "npm run --silent css && npm run --silent client && node --env-file-if-exists=.env web/server.ts",
+    "web": "npm run --silent css && npm run --silent client && npm run --silent app && node --env-file-if-exists=.env web/server.ts",
     "css": "tailwindcss -i web/styles.css -o web/public/app.css --minify",
-    "client": "esbuild web/client/dxf.js web/client/dxf-worker.js web/client/ifc.js --bundle --minify --format=iife --target=es2022 --outdir=web/public/viewer --log-level=warning"
+    "client": "esbuild web/client/dxf.js web/client/dxf-worker.js web/client/ifc.js --bundle --minify --format=iife --target=es2022 --outdir=web/public/viewer --log-level=warning",
+    "app": "vite build --logLevel warn"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -28,6 +29,9 @@
     "exceljs": "^4.4.0",
     "hono": "^5.0.3",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4",
     "three": "^0.187.0",
     "web-ifc": "^0.0.81"
   },
@@ -35,8 +39,12 @@
     "@tailwindcss/cli": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
   }
 }

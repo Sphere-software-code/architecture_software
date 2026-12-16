@@ -1,7 +1,7 @@
 // Install as an app (PWA): the manifest, the app icons, the service worker and the page shown without a connection.
 // All open before signing in: browsers fetch the manifest and icons without the sign-in cookie.
 //
-// The service worker keeps only the files every page shares (styles, fonts, the drawing viewers, icons), so pages open
+// The service worker keeps only the files every page shares (styles, fonts, the React app's files, the drawing viewers, icons), so pages open
 // fast and the viewers load once per release. Pages themselves are never kept: they show one person's data, and a
 // phone can be shared. Without a connection, opening a page shows /offline instead of the browser's error.
 import { readFileSync } from 'node:fs';
@@ -43,7 +43,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== KEEP).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-const shared = (p) => p === '/app.css' || p.startsWith('/fonts/') || p.startsWith('/viewer/') || p.startsWith('/icons/');
+const shared = (p) => p === '/app.css' || p.startsWith('/fonts/') || p.startsWith('/viewer/') || p.startsWith('/icons/') || p.startsWith('/app/assets/');
 self.addEventListener('fetch', (e) => {
   const r = e.request;
   if (r.method !== 'GET') return;

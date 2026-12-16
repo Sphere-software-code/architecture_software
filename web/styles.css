@@ -1,10 +1,11 @@
 /* Tailwind source for the website, built to web/public/app.css by `npm run css` (also run by `npm run web`).
    The look follows the studio site (architecture.sphere-software.com): paper-grey ground, white sheets with crisp
    corners, one blueprint blue for actions; red, amber and green mark state only. Geist for text, names and
-   numbers (the user asked for a new font on 12-15; it replaced the studio's wide Archivo), Geist Mono for section labels and step numbers. Tailwind scans web/*.ts for class names; the base
+   numbers (the user asked for a new font on 12-15; it replaced the studio's wide Archivo), Geist Mono for section labels and step numbers. Tailwind scans web/*.ts and the React app (app/src) for class names; the base
    and component rules style the plain HTML the screens write (tables, forms, buttons). */
 @import "tailwindcss";
 @source "./";
+@source "../app/src";
 
 @font-face {
   font-family: "Geist Variable";

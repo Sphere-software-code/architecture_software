@@ -4,13 +4,13 @@
 DO $$ BEGIN IF current_database() NOT LIKE '%\_test' THEN RAISE EXCEPTION 'refusing: % is not the test database', current_database(); END IF; END $$;
 BEGIN;
 INSERT INTO person (full_name, role) SELECT r || ' ' || i, r FROM unnest(ARRAY['principal','project_lead','designer','site_supervisor','accounts']) r, generate_series(1,6) i;
-INSERT INTO person (full_name, role) VALUES (repeat('Very long name ', 20), 'designer'), ('<script>alert("x")</script>', 'site_supervisor'),
+INSERT INTO person (full_name, role) VALUES (repeat('Very long name ', 7), 'designer'), ('<script>alert("x")</script>', 'site_supervisor'),
   ('O''Brien & Sons "quoted"', 'project_lead'), ('प्रथमेश पाटील', 'site_supervisor');
 INSERT INTO vendor (name) SELECT 'Stress vendor ' || i FROM generate_series(1,50) i;
 INSERT INTO vendor (name) VALUES ('<img src=x onerror=alert(1)>');
 INSERT INTO vendor_trade (vendor_id, trade_id, does_install) SELECT v.id, t.id, true FROM vendor v, trade t;
 INSERT INTO project (code, name, project_type, city, status, target_handover_date)
-SELECT 'ST-' || i, CASE i WHEN 1 THEN repeat('Long project name ', 15) WHEN 2 THEN '<script>alert(1)</script> flat' WHEN 3 THEN 'O''Brien "villa" & co' ELSE 'Stress project ' || i END,
+SELECT 'ST-' || i, CASE i WHEN 1 THEN repeat('Long project name ', 11) WHEN 2 THEN '<script>alert(1)</script> flat' WHEN 3 THEN 'O''Brien "villa" & co' ELSE 'Stress project ' || i END,
   (ARRAY['residential','office','retail','hospitality','other'])[1 + i % 5], 'Pune', (ARRAY['active','active','active','enquiry','on_hold','completed'])[1 + i % 6], current_date + (i * 7 - 100)
 FROM generate_series(1,60) i;
 INSERT INTO project_member (project_id, person_id, project_role)

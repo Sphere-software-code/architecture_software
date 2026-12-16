@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { html, raw } from 'hono/html';
 import { accessOf, canEdit, current, type Tab } from './access.ts';
 import { icon } from './icons.ts';
+import { PROJECT_STATUSES, projectStatusText } from './shared.ts';
+export { PROJECT_STATUSES, projectStatusText };
 
 type Html = ReturnType<typeof html>;
 export type { Html };
@@ -15,7 +17,7 @@ export const CSS_VER = createHash('sha1').update(APP_CSS).digest('hex').slice(0,
 /** The white bar along the top on a phone: also the colour of an installed app's status bar. */
 export const BAR = '#FFFFFF';
 /** What every page's <head> carries so the site can be installed as an app (web/pwa.ts serves these files). */
-const PWA_HEAD = raw(`<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${BAR}">
+export const PWA_HEAD = raw(`<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${BAR}">
 <link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Architecture">
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>`);
@@ -116,15 +118,6 @@ export const stageLine = (p: Record<string, any>) => p.stage_now
   ? html`<span class="font-mono text-[12px] text-muted">${String(p.stage_now_no).padStart(2, '0')}</span> <span class="font-medium">${p.stage_now}</span>`
   : html`<span class="text-muted">${Number(p.stages_done) ? `${p.stages_done} of ${p.stages_total} stages done` : 'No stage started'}</span>`;
 
-/** Where a project stands with its client, in the order it usually moves. Same values as project.status in the database. */
-export const PROJECT_STATUSES: [string, string, string, string][] = [
-  ['enquiry', 'Enquiry', 'asked about work, not signed yet', 'tone-wait'],
-  ['active', 'Client', 'signed: work is under way', 'tone-ok'],
-  ['on_hold', 'On hold', 'paused for now', 'tone-plain'],
-  ['completed', 'Completed', 'handed over', 'tone-info'],
-  ['cancelled', 'Cancelled', 'did not go ahead', 'tone-late'],
-];
-export const projectStatusText = (status: string) => PROJECT_STATUSES.find(([k]) => k === status)?.[1] ?? status.replaceAll('_', ' ');
 
 /** The project's status as a pill; for those who may edit the project it opens a menu that changes it in one click. */
 function statusSwitch(p: Record<string, any>, base: string, canChange: boolean): Html {

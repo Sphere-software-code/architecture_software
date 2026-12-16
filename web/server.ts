@@ -1,25 +1,28 @@
-// The website. Private: it listens on 127.0.0.1 only, so it is reached through an SSH tunnel.
+// The website: the JSON API (web/api.ts) and the React app that draws every screen (app/, served by web/spa.ts).
+// It listens on 127.0.0.1 only; the always-on service (port 8210) is published through the Cloudflare tunnel.
 //   npm run web                      -> http://127.0.0.1:8181 on this server
 //   npm run web -- --test            -> same, on the test database
 import { Hono } from 'hono';
-import type pg from 'pg';
+import pg from 'pg';
 import { serve } from '@hono/node-server';
 import { databaseUrl, dbName, makePool } from '../scripts/db.ts';
-import { projectRoutes } from './projects.ts';
-import { peopleRoutes } from './people.ts';
-import { vendorRoutes } from './vendors.ts';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LocalStore } from '../scripts/lib/storage.ts';
 import { buildTemplate } from '../scripts/excel-template.ts';
-import { vocabOf } from './intake-web.ts';
+import { vocabOf } from './api/lib.ts';
+import { apiRoutes } from './api.ts';
+import { fileService } from './file-service.ts';
+import { spaAssets, spaPages } from './spa.ts';
 import { APP_CSS } from './ui.ts';
 import { addSession } from './session.ts';
 import { current } from './access.ts';
-import { todayRoutes } from './today.ts';
 import { pwaRoutes } from './pwa.ts';
+
+// Dates (Postgres DATE) travel as they are stored, 'YYYY-MM-DD', never as a Date at midnight in some time zone.
+pg.types.setTypeParser(1082, (v: string) => v);
 
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
@@ -87,13 +90,14 @@ app.get('/viewer/:file', async (c) => {
 });
 // Install as an app: manifest, icons, service worker and the no-connection page, open before signing in.
 pwaRoutes(app);
+// The React app's own files (they hold no data).
+spaAssets(app);
 // Sign-in, then the check on every request below it: who is asking and what their role may see and change.
 addSession(app, pool);
 app.get('/', (c) => c.redirect('/today'));
-todayRoutes(app, pool);
-app.route('/projects', projectRoutes(pool, store));
-app.route('/people', peopleRoutes(pool));
-app.route('/vendors', vendorRoutes(pool));
+// One per server: saves uploads and makes their previews in the background (picks up waiting ones after a restart).
+const files = fileService(pool, store);
+app.route('/api', apiRoutes({ pool, store, files }));
 app.get('/intake-template.xlsx', async (c) => {
   const dir = await mkdtemp(join(tmpdir(), 'intake-'));
   try {
@@ -107,12 +111,15 @@ app.get('/intake-template.xlsx', async (c) => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+// Every other address is a screen of the React app (last, so the routes above come first).
+spaPages(app);
 app.onError((err, c) => {
   // A number too big for its column, or not a number at all, in an address: that page can't exist.
   const code = (err as { code?: string }).code;
-  if (code === '22003' || code === '22P02') return c.text('Not found: there is no such record.', 404);
+  const api = c.req.path.startsWith('/api/');
+  if (code === '22003' || code === '22P02') return api ? c.json({ error: 'There is no such record.' }, 404) : c.text('Not found: there is no such record.', 404);
   console.error(err);
-  return c.text(`Something went wrong: ${err.message}`, 500);
+  return api ? c.json({ error: `Something went wrong: ${err.message}` }, 500) : c.text(`Something went wrong: ${err.message}`, 500);
 });
 
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => {
