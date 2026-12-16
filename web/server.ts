@@ -112,6 +112,8 @@ app.get('/intake-template.xlsx', async (c) => {
   }
 });
 // Every other address is a screen of the React app (last, so the routes above come first).
+// File downloads moved to /api with the React app: old links (saved, shared, in alerts) still lead to the file.
+app.get('/projects/:code/files/:id{[0-9]+}/:kind{original|preview|thumb}', (c) => c.redirect(`/api${c.req.path}${new URL(c.req.url).search}`, 301));
 spaPages(app);
 app.onError((err, c) => {
   // A number too big for its column, or not a number at all, in an address: that page can't exist.
