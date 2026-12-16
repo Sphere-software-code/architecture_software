@@ -3,7 +3,8 @@
 Project management for architecture and interior projects: site survey, measurements, vendors,
 drawings, BOQ and an order-of-work task plan. Postgres-first: the rules live in the database.
 
-No UI yet. Status: Phase 1 (schema + docs), Phase 2 (order-of-work rules) and Phase 3 (getting data in) done.
+Status: Phases 1 to 4 done (schema, order-of-work rules, getting data in, design files), with a server-rendered website
+on top (Hono, no React), always on for testing and installable as an app (PWA).
 
 ## Layout
 
@@ -112,6 +113,21 @@ journalctl -u architecture_software -f
 
 Only committed code goes live. Uploaded files will live in /var/lib/architecture_software (kept across deploys).
 The SSH-tunnel way (`npm run web` on 8181) still works for trying uncommitted changes.
+
+## Install as an app (PWA)
+
+The site installs on a phone or a computer and then opens in its own window with the "AS" icon, starting on Today:
+
+- Android (Chrome): menu ⋮ → **Install app** (or **Add to Home screen**)
+- iPhone and iPad (Safari): Share → **Add to Home Screen**
+- Computer (Chrome, Edge): the install icon at the right of the address bar
+
+`web/pwa.ts` serves the manifest, the icons (`web/pwa/`), the service worker (`/sw.js`) and the no-connection page,
+all open before signing in, because browsers fetch the manifest and icons without the sign-in cookie. The service
+worker keeps only the files every page shares (styles, fonts, the drawing viewers, icons) and swaps them at each
+release (`VERSION` plus the stylesheet's hash). Pages are never kept: they show one person's data, and a phone can be
+shared. Without a connection, opening a page shows "No connection"; a form sent offline fails as it would in the
+browser. An installed app can keep its own cookies, so it may ask "Who are you?" once more.
 
 ## Getting data in
 

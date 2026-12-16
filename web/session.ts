@@ -6,6 +6,7 @@ import { html } from 'hono/html';
 import type pg from 'pg';
 import { ACCESS, ROLE_ORDER, accessOf, checkProjectRequest, checkTopRequest, requestCtx, visibleProjectIds, type Me, type Verdict } from './access.ts';
 import { findProject } from './data.ts';
+import { PWA_OPEN } from './pwa.ts';
 
 const say = (url: string, kind: 'ok' | 'err', msg: string) => `${url}${url.includes('?') ? '&' : '?'}${kind}=${encodeURIComponent(msg)}`;
 import { avatar, bare, errorBox, page } from './ui.ts';
@@ -14,7 +15,7 @@ const COOKIE = 'as_person';
 /** The person id in the sign-in cookie, or 0 when it is missing or not a sane id (forged cookies get the sign-in page, not an error). */
 const cookieId = (v: string | undefined) => (v && /^[1-9][0-9]{0,14}$/.test(v) ? Number(v) : 0);
 /** Paths open before signing in. */
-const OPEN = (path: string) => path === '/signin' || path === '/signin/first' || path === '/app.css' || path.startsWith('/fonts/');
+const OPEN = (path: string) => path === '/signin' || path === '/signin/first' || path === '/app.css' || path.startsWith('/fonts/') || PWA_OPEN(path);
 
 /** Where a refused change goes back to: the page it came from on this site, else the section's own page. */
 function backPath(c: Context, fallback: string): string {

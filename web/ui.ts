@@ -10,7 +10,15 @@ export type { Html };
 
 /** The built Tailwind stylesheet (npm run css); its hash busts the browser cache after a rebuild. */
 export const APP_CSS = (() => { try { return readFileSync(new URL('./public/app.css', import.meta.url), 'utf8'); } catch { return ''; } })();
-const CSS_VER = createHash('sha1').update(APP_CSS).digest('hex').slice(0, 8);
+export const CSS_VER = createHash('sha1').update(APP_CSS).digest('hex').slice(0, 8);
+
+/** The white bar along the top on a phone: also the colour of an installed app's status bar. */
+export const BAR = '#FFFFFF';
+/** What every page's <head> carries so the site can be installed as an app (web/pwa.ts serves these files). */
+const PWA_HEAD = raw(`<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${BAR}">
+<link rel="icon" type="image/png" href="/icons/icon-192.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Architecture">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>`);
 
 /** Opens the page's add form (dialog#add) from a [data-add] button or a #add link; closes menus on an outside click. */
 const UI_JS = `{const d=document.getElementById('add');
@@ -33,7 +41,8 @@ export function page(title: string, active: string, body: Html | string): Html {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title} · Architecture software</title>
 <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
+<link rel="stylesheet" href="/app.css?v=${CSS_VER}">
+${PWA_HEAD}</head>
 <body class="min-h-screen font-sans lg:flex lg:items-start">
 <aside class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:h-dvh lg:w-[252px] lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-0 lg:border-r lg:border-b-0 lg:p-0">
 <a href="/today" class="flex min-w-0 shrink-0 items-center gap-3 text-fg no-underline lg:px-5 lg:pt-[18px] lg:pb-4">
@@ -59,7 +68,8 @@ ${avatar(c.me.full_name, 'sm')}<span class="hidden min-w-0 flex-1 lg:block"><spa
 export function bare(title: string, body: Html | string): Html {
   return html`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Architecture software</title><link rel="stylesheet" href="/app.css?v=${CSS_VER}"></head>
+<title>${title} · Architecture software</title><link rel="stylesheet" href="/app.css?v=${CSS_VER}">
+${PWA_HEAD}</head>
 <body class="min-h-screen font-sans"><main class="mx-auto max-w-[880px] px-4 py-10">${body}</main></body></html>`;
 }
 

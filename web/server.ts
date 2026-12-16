@@ -19,6 +19,7 @@ import { APP_CSS } from './ui.ts';
 import { addSession } from './session.ts';
 import { current } from './access.ts';
 import { todayRoutes } from './today.ts';
+import { pwaRoutes } from './pwa.ts';
 
 const port = Number(process.env.WEB_PORT || 8181);
 const url = databaseUrl();
@@ -84,6 +85,8 @@ app.get('/viewer/:file', async (c) => {
     return c.body(await readFile(new URL(v[0], import.meta.url)), 200, { 'content-type': v[1], 'cache-control': 'public, max-age=3600' });
   } catch { return c.text('Not built: run npm run client', 404); }
 });
+// Install as an app: manifest, icons, service worker and the no-connection page, open before signing in.
+pwaRoutes(app);
 // Sign-in, then the check on every request below it: who is asking and what their role may see and change.
 addSession(app, pool);
 app.get('/', (c) => c.redirect('/today'));
