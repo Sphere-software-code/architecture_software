@@ -26,7 +26,7 @@ export async function api<T = unknown>(path: string, opts: { method?: 'GET' | 'P
   try { data = await res.json(); } catch { /* not JSON */ }
   if (res.status === 401) {
     location.assign('/signin');
-    throw new ApiError('Pick who you are first.', 401);
+    throw new ApiError('Select your profile to continue.', 401);
   }
   if (!res.ok) throw new ApiError((data as { error?: string } | null)?.error ?? `Something went wrong (${res.status}).`, res.status);
   return data as T;

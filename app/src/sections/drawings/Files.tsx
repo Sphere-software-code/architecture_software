@@ -51,7 +51,7 @@ export function Files() {
       e.preventDefault();
       void act.run(() => post(`${base}/files`, new FormData(e.currentTarget)));
     }}>
-      <label className="min-w-0 flex-1">Add files <span className="font-normal text-muted">(DWG, DXF, PDF, IFC, photos, or anything else; up to {maxMb} MB at a time)</span>
+      <label className="min-w-0 flex-1">Add files <span className="font-normal text-muted">DWG, DXF, PDF, IFC, photos and other files, up to {maxMb} MB per upload.</span>
         <input type="file" name="files" multiple required accept={ACCEPT} className="mt-1 block w-full" /></label>
       <div><button disabled={act.busy}>{act.busy ? 'Uploading…' : 'Upload'}</button></div></form> : null}
     {files.length ? <div className="files">{files.map((f) => <Link key={f.id} className="file" to={`${base}/files/${f.id}`}>
@@ -59,8 +59,8 @@ export function Files() {
       <span className="name">{f.original_filename}</span>
       <span className="meta">{f.kind_text} · {f.size}</span>
       <span className="meta"><FileStatusPill status={f.preview_status} /></span>
-      <span className="meta">{f.uploaded_by ?? 'someone'} · {fmtTime(f.uploaded_at)}</span></Link>)}</div>
-      : <div className="sheet px-4 py-3.5 text-[14px] text-muted">No files yet.{edit ? ' Upload drawings, PDFs, models and site photos above.' : ''}</div>}
+      <span className="meta">{f.uploaded_by ?? 'Unknown'} · {fmtTime(f.uploaded_at)}</span></Link>)}</div>
+      : <div className="sheet px-4 py-3.5 text-[14px] text-muted">No files uploaded yet.</div>}
   </>;
 }
 
@@ -81,17 +81,17 @@ export function FilePage() {
     view = <a href={fileUrl(base, f.id, 'preview')} target="_blank" rel="noopener"><img className="preview-img" src={fileUrl(base, f.id, 'preview')} alt={f.original_filename} /></a>;
   } else if (f.preview_status === 'ready' && f.preview_kind === 'dxf') {
     view = <><Viewer kind="dxf" url={fileUrl(base, f.id, 'preview')} />
-      <p className="mt-2 text-[13px] text-muted">Scroll to zoom, drag to move.{kind === 'dwg' ? ' Drawn from a DXF that LibreDWG made from the DWG; the original is unchanged.' : ''}</p></>;
+      <p className="mt-2 text-[13px] text-muted">Scroll to zoom, drag to pan.{kind === 'dwg' ? ' Shown from a DXF that LibreDWG converted from the DWG. The original is unchanged.' : ''}</p></>;
   } else if (f.preview_status === 'ready' && f.preview_kind === 'ifc') {
     view = <><Viewer kind="ifc" url={fileUrl(base, f.id, 'preview')} />
-      <p className="mt-2 text-[13px] text-muted">Drag to turn, right-drag to move, scroll to zoom.</p></>;
+      <p className="mt-2 text-[13px] text-muted">Drag to rotate, right-drag to pan, scroll to zoom.</p></>;
   } else if (f.preview_status === 'pending') {
-    view = <div className="sheet px-4 py-6 text-center text-muted">Making the preview…</div>;
+    view = <div className="sheet px-4 py-6 text-center text-muted">Preparing preview…</div>;
   } else if (f.preview_status === 'not_supported') {
-    view = <div className="sheet px-4 py-4 text-[14px]">This site can't show this type of file. It is kept exactly as uploaded: download it to open it in its own program.
-      <p className="mb-0 mt-2 text-[13px] text-muted">A paid service could show more types: Autodesk's APS Model Derivative turns DWG, SketchUp, IFC, Revit and PDF files into its web viewer (see docs/FILES.md).</p></div>;
+    view = <div className="sheet px-4 py-4 text-[14px]">This file type cannot be previewed. The file is stored exactly as uploaded. Download it to open it in its own application.
+      <p className="mb-0 mt-2 text-[13px] text-muted">A paid service could preview more types. Autodesk APS Model Derivative shows DWG, SketchUp, IFC, Revit and PDF files in its web viewer (see docs/FILES.md).</p></div>;
   } else if (f.preview_status === 'failed') {
-    view = <div className="sheet px-4 py-4 text-[14px]"><b>The preview could not be made.</b> The original is safe: download it below.</div>;
+    view = <div className="sheet px-4 py-4 text-[14px]"><b>The preview could not be created.</b> The original file is unaffected. Use Download original to get it.</div>;
   }
 
   return <>
@@ -100,19 +100,19 @@ export function FilePage() {
     <h1 className="break-all">{f.original_filename}</h1>
     <ActResult act={act} />
     <div className="mb-4 flex flex-wrap items-center gap-2 text-[14px]"><FileStatusPill status={f.preview_status} />
-      <span className="text-muted">{f.kind_text} · {f.size} · {f.uploaded_by ?? 'someone'}, {fmtTime(f.uploaded_at)}</span>
+      <span className="text-muted">{f.kind_text} · {f.size} · {f.uploaded_by ?? 'Unknown'}, {fmtTime(f.uploaded_at)}</span>
       <a className="btn light ml-auto" href={fileUrl(base, f.id, 'original')}>Download original</a>
       {edit && !usedBy.length && ['dwg', 'dxf', 'pdf', 'ifc', 'image'].includes(kind) ? <form className="m-0" onSubmit={async (e) => {
         e.preventDefault();
         const out = await act.run(() => post<{ ok: string; id: number }>(`${base}/drawings/from-file/${f.id}`));
         if (out) navigate(`${base}/drawings/${out.id}?ok=${encodeURIComponent(out.ok)}`);
-      }}><button disabled={act.busy} title="Put it on the drawings register: number and title from the file name">Make it a drawing</button></form> : null}
+      }}><button disabled={act.busy} title="Add this file to the drawings register, with the number and title taken from its name">Add as a drawing</button></form> : null}
       {edit && ['failed', 'ready'].includes(f.preview_status) && kind !== 'other' ? <form className="m-0" onSubmit={(e) => {
         e.preventDefault();
         void act.run(() => post(`${base}/files/${f.id}/retry`));
-      }}><button className="btn light" disabled={act.busy} title="Make the preview again">Make preview again</button></form> : null}</div>
+      }}><button className="btn light" disabled={act.busy} title="Create the preview again">Regenerate preview</button></form> : null}</div>
     {view}
-    {f.preview_note ? <details className="sheet mt-4 p-4" open={f.preview_status === 'failed'}><summary className="cursor-pointer text-[14px] font-medium">{f.preview_status === 'failed' ? 'What went wrong' : 'Notes from the conversion (what may look wrong)'}</summary>
+    {f.preview_note ? <details className="sheet mt-4 p-4" open={f.preview_status === 'failed'}><summary className="cursor-pointer text-[14px] font-medium">{f.preview_status === 'failed' ? 'Error details' : 'Conversion notes (possible display issues)'}</summary>
       <pre className="mt-2 mb-0 whitespace-pre-wrap text-[12.5px] text-muted">{f.preview_note}</pre></details> : null}
     <div className="sheet mt-4 p-4 text-[13px] text-muted"><div>Stored as <code className="break-all">{f.storage_key}</code></div><div>SHA-256 <code className="break-all">{f.sha256}</code></div>
       {usedBy.length ? <div className="mt-1">Used by {usedBy.map((d, i) => <span key={`${d.id}-${d.revision_code}`}>{i ? ', ' : ''}<Link to={`${base}/drawings/${d.id}`}>{d.number} {d.revision_code}</Link></span>)}</div> : null}</div>

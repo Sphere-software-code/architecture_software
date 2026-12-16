@@ -28,13 +28,13 @@ const PARTS: { key: string; title: string; sql: string; href?: string }[] = [
   { key: 'imports', title: 'Imports', sql: '' },
 ];
 
-/** What a person did on the studio's roles (the People page says the same). */
+/** What each role does, worded to follow the role's name ("Designer handles drawings…"; the People page says the same). */
 const ROLE_HELP: Record<string, string> = {
-  principal: 'runs the studio, signs off',
-  project_lead: 'runs a project day to day; gets the "ready to start" alerts for tasks with no owner',
-  designer: 'drawings, selections, BOQ',
-  site_supervisor: 'on site: measurements, checks, vendors',
-  accounts: 'payments and invoices',
+  principal: 'runs the studio and signs off',
+  project_lead: 'runs a project day to day and is notified when an unassigned task is ready to start',
+  designer: 'handles drawings, selections and the BOQ',
+  site_supervisor: 'handles measurements, checks and vendors on site',
+  accounts: 'handles payments and invoices',
 };
 
 const STAGE_STATUSES = ['not_started', 'in_progress', 'done', 'skipped'];
@@ -49,12 +49,12 @@ interface StageRow {
 function stageChecks(rows: StageRow[], handover: string): string[] {
   const out: string[] = [];
   rows.forEach((r, i) => {
-    if (r.status === 'done' && r.tasks > r.tasks_done) out.push(`${r.name} is marked done, but ${r.tasks - r.tasks_done} of its ${r.tasks} tasks are not.`);
+    if (r.status === 'done' && r.tasks > r.tasks_done) out.push(`${r.name} is marked Done, but ${r.tasks - r.tasks_done} of its ${r.tasks} tasks are not completed.`);
     if (r.status === 'in_progress' || r.status === 'done') {
       const before = rows.slice(0, i).filter((e) => e.status === 'not_started').map((e) => e.name);
-      if (before.length) out.push(`${r.name} has started, but earlier stage${before.length > 1 ? 's' : ''} ${before.join(', ')} ${before.length > 1 ? 'have' : 'has'} not.`);
+      if (before.length) out.push(`${r.name} has started, but the earlier stage${before.length > 1 ? 's' : ''} ${before.join(', ')} ${before.length > 1 ? 'have' : 'has'} not.`);
     }
-    if (handover && r.planned_end && r.planned_end > handover) out.push(`${r.name} is planned to end after the target handover (${handover}).`);
+    if (handover && r.planned_end && r.planned_end > handover) out.push(`${r.name} is planned to end after the target handover date (${new Date(`${handover}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}).`);
     const prev = rows.slice(0, i).reverse().find((e) => e.planned_end && e.status !== 'skipped');
     if (prev && r.planned_start && r.planned_start < prev.planned_start) out.push(`${r.name} is planned to start before ${prev.name} starts.`);
   });
@@ -130,7 +130,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
     if (!current()!.access.money) f.budget_amount = p.budget_amount == null ? '' : String(p.budget_amount);
     try {
       const code = await saveProject(pool, f, p.id);
-      return c.json({ ok: 'Saved.', code });
+      return c.json({ ok: 'Changes saved.', code });
     } catch (e) {
       return fail(c, e);
     }
@@ -180,7 +180,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
         const where = 'WHERE project_id = $1 AND person_id = $2';
         if (action === 'role') {
           await db.query(`UPDATE project_member SET project_role = $3 ${where}`, [p.id, person, f.project_role]);
-          return `${name} is now ${String(f.project_role).replaceAll('_', ' ')} on this project.`;
+          return `${name}'s role on this project changed to ${String(f.project_role).replaceAll('_', ' ').replace(/^./, (ch) => ch.toUpperCase())}.`;
         }
         if (action === 'leave') {
           await db.query(`UPDATE project_member SET left_on = coalesce($3::date, current_date) ${where}`, [p.id, person, str(f, 'left_on')]);
@@ -188,7 +188,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
         }
         if (action === 'rejoin') {
           await db.query(`UPDATE project_member SET left_on = NULL ${where}`, [p.id, person]);
-          return `${name} is back on the team.`;
+          return `${name} rejoined the team.`;
         }
         await db.query(`DELETE FROM project_member ${where}`, [p.id, person]);
         return `${name} removed from the team.`;
@@ -196,7 +196,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
       return c.json({ ok });
     } catch (e) {
       const err = e as { code?: string };
-      return fail(c, err.code === '23503' ? 'They own or take part in tasks on this project, so they can only be marked as left.' : e);
+      return fail(c, err.code === '23503' ? 'This person owns or is on tasks in this project, so they can only be marked as left, not removed.' : e);
     }
   }));
 
@@ -239,10 +239,10 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
       return row;
     });
     const problems = plan.flatMap((r) => [
-      r.planned_start && r.planned_end && r.planned_end < r.planned_start ? `${r.stage.name}: planned end is before planned start.` : null,
-      r.actual_start && r.actual_end && r.actual_end < r.actual_start ? `${r.stage.name}: actual end is before actual start.` : null,
+      r.planned_start && r.planned_end && r.planned_end < r.planned_start ? `The planned end of ${r.stage.name} is before its planned start.` : null,
+      r.actual_start && r.actual_end && r.actual_end < r.actual_start ? `The actual end of ${r.stage.name} is before its actual start.` : null,
     ]).filter(Boolean);
-    if (problems.length) return fail(c, `Nothing saved.\n${problems.join('\n')}`);
+    if (problems.length) return fail(c, `Plan not saved.\n${problems.join('\n')}`);
 
     try {
       await tx(pool, async (db) => {
@@ -257,7 +257,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
       });
       return c.json({ ok: 'Plan saved.' });
     } catch (e) {
-      return fail(c, `Nothing saved. ${dbMessage(e)}`);
+      return fail(c, `Plan not saved. ${dbMessage(e)}`);
     }
   }));
 }

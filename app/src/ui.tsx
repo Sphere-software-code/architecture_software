@@ -67,7 +67,7 @@ export function useAct() {
       if (msg) setOk(msg);
       return out;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Something went wrong: ${(e as Error).message}`);
+      setError(e instanceof ApiError ? e.message : `Something went wrong (${(e as Error).message}).`);
       return undefined;
     } finally {
       setBusy(false);
@@ -96,8 +96,10 @@ export const fmtTime = (t: string | null | undefined) => (t ? new Date(t).toLoca
 export const daysTo = (d: string) => Math.round((asDate(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
 export const inDays = (d: string) => { const n = daysTo(d); return n === 0 ? 'today' : n > 0 ? `in ${n} day${n === 1 ? '' : 's'}` : `${-n} day${n === -1 ? '' : 's'} ago`; };
 export const money = (n: number | null | undefined) => (n == null ? '' : `₹${Number(n).toLocaleString('en-IN')}`);
-/** 'on_hold' -> 'on hold'. */
-export const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
+/** 'on_hold' -> 'On hold': a stored value as it is shown. */
+export const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()).replace(/^Wont fix$/, "Won't fix").replace(/\b(hvac|mep|boq|gfc)\b/gi, (m) => m.toUpperCase());
+/** 'mumbai' -> 'Mumbai': free text people typed, shown with a capital first letter (display only). */
+export const capital = (s: string | null | undefined) => (s ?? '').replace(/^./, (c) => c.toUpperCase());
 export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 
 // ---------------------------------------------------------------- pieces of the look
@@ -244,9 +246,9 @@ export function RouteError() {
   const status = e instanceof ApiError ? e.status : isRouteErrorResponse(e) ? e.status : 0;
   const msg = e instanceof ApiError ? e.message : isRouteErrorResponse(e) ? e.statusText : (e as Error)?.message ?? 'Something went wrong.';
   return <div className="mx-auto max-w-[640px] py-6">
-    <Title>{status === 403 ? 'Not open to you' : status === 404 ? 'Not found' : 'Something went wrong'}</Title>
-    <h1>{status === 403 ? 'Not open to you' : status === 404 ? 'Not found' : 'Something went wrong'}</h1>
-    <p className="text-muted">{msg}</p><p><a href="/today">Go to Today</a></p></div>;
+    <Title>{status === 403 ? 'Access restricted' : status === 404 ? 'Not found' : 'Something went wrong'}</Title>
+    <h1>{status === 403 ? 'Access restricted' : status === 404 ? 'Not found' : 'Something went wrong'}</h1>
+    <p className="text-muted">{status === 403 && !(e instanceof ApiError) ? 'Your role does not have access to this page.' : msg}</p><p><a href="/today">Go to Today</a></p></div>;
 }
 
 /** A screen whose section is still being moved over (replaced as each part is written). */

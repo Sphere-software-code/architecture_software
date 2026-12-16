@@ -22,14 +22,15 @@ import { allowed } from '../../scripts/lib/vocab.ts';
 import { HAND_STATUSES, STATUS_TEXT, nextDrawingNumber, nextRevisionCode, parseDrawingName } from '../lib/drawings-names.ts';
 import { fail, formOf, notFound, vocabOf, withProject, type Form, type Row } from './lib.ts';
 
-const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
+/** A stored value as shown: 'project_lead' -> 'Project lead' (as words() in app/src/ui.tsx). */
+const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ').replace(/^./, (ch) => ch.toUpperCase());
 
 const MESSAGES: Record<string, string> = {
   drawing_project_id_number_key: 'Another drawing in this project already has that number.',
-  drawing_number_check: 'The drawing needs a number, like A-101.',
-  drawing_discipline_check: 'Pick a discipline from the list.',
+  drawing_number_check: 'The drawing needs a number, such as A-101.',
+  drawing_discipline_check: 'Select a discipline from the list.',
   drawing_revision_drawing_id_revision_code_key: 'This drawing already has a revision with that code.',
-  drawing_revision_revision_code_check: 'The revision needs a code, like R0.',
+  drawing_revision_revision_code_check: 'The revision needs a code, such as R0.',
 };
 const message = (e: unknown) => MESSAGES[(e as { constraint?: string }).constraint ?? ''] ?? dbMessage(e);
 
@@ -96,7 +97,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     f.prepared_by_person_id = (await preparedBy(p, f)) ?? '';
     if (!ups.length) {
       // No file: number (or the next free one) and a title.
-      if (!str(f, 'title')) return fail(c, 'Not saved. Pick the drawing file, or give the drawing a title.');
+      if (!str(f, 'title')) return fail(c, 'Drawing not saved. Select the drawing file or enter a title.');
       try {
         const id = await tx(pool, async (cl) => {
           const all = (await cl.query('SELECT number FROM drawing WHERE project_id = $1', [p.id])).rows.map((r) => String(r.number));
@@ -106,9 +107,9 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
             [p.id, d, str(f, 'first_revision') ?? 'R0', str(f, 'prepared_by_person_id')]);
           return Number(d);
         });
-        return c.json({ ok: 'Drawing added. Upload its file on the revision when you have it.', id });
+        return c.json({ ok: 'Drawing added. Upload its file to the revision when it is ready.', id });
       } catch (e) {
-        return fail(c, `Not saved. ${message(e)}`);
+        return fail(c, `Drawing not saved. ${message(e)}`);
       }
     }
     let saved;
@@ -116,7 +117,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
       saved = [];
       for (const u of ups) saved.push(await files.save(p, u));
     } catch (e) {
-      return fail(c, `Not saved. ${dbMessage(e)}`);
+      return fail(c, `Files not saved. ${dbMessage(e)}`);
     }
     try {
       const placed = await tx(pool, async (cl) => {
@@ -126,12 +127,12 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
       });
       const made = placed.filter((x) => x.created), revs = placed.filter((x) => !x.created && !x.skipped), same = placed.filter((x) => x.skipped);
       const msg = [made.length ? `Added ${made.map((x) => `${x.number} (${x.code})`).join(', ')}.` : '',
-        revs.length ? `New revision${revs.length > 1 ? 's' : ''}: ${revs.map((x) => `${x.number} ${x.code}`).join(', ')}.` : '',
-        same.length ? `Already on the register: ${same.map((x) => x.number).join(', ')}.` : '',
-        'Previews are being made.'].filter(Boolean).join(' ');
+        revs.length ? `Added revision${revs.length > 1 ? 's' : ''} ${revs.map((x) => `${x.number} ${x.code}`).join(', ')}.` : '',
+        same.length ? `${same.map((x) => x.number).join(', ')} ${same.length > 1 ? 'are' : 'is'} already on the register.` : '',
+        'Previews are being generated.'].filter(Boolean).join(' ');
       return c.json({ ok: msg, id: placed.length === 1 ? Number(placed[0].drawingId) : null });
     } catch (e) {
-      return fail(c, `Not saved: ${message(e)} The file${saved.length > 1 ? 's are' : ' is'} kept under Files.`);
+      return fail(c, `Not added to the register. ${message(e)} The file${saved.length > 1 ? 's are' : ' is'} kept under Files.`);
     }
   }));
 
@@ -222,13 +223,13 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
   api.post(`${P}/drawings/:id{[0-9]+}`, withProject(pool, async (c, p) => {
     const id = c.req.param('id');
     const f = await formOf(c);
-    if (!str(f, 'title')) return fail(c, 'Not saved. The drawing needs a title.');
+    if (!str(f, 'title')) return fail(c, 'Changes not saved. The drawing needs a title.');
     try {
       await pool.query(`UPDATE drawing SET number=$1, title=$2, discipline=$3, space_id=$4, notes=$5 WHERE id=$6 AND project_id=$7`,
         [str(f, 'number') ?? '', str(f, 'title'), f.discipline, str(f, 'space_id'), str(f, 'notes'), id, p.id]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
-      return fail(c, `Not saved. ${message(e)}`);
+      return fail(c, `Changes not saved. ${message(e)}`);
     }
   }));
 
@@ -242,9 +243,9 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
         await cl.query('DELETE FROM drawing WHERE id = $1 AND project_id = $2', [id, p.id]);
         return true;
       });
-      return gone ? c.json({ ok: 'Drawing deleted.' }) : fail(c, 'A revision of this drawing has been issued for construction, so it stays in the register.');
+      return gone ? c.json({ ok: 'Drawing deleted.' }) : fail(c, 'A revision of this drawing has been issued for construction, so the drawing stays in the register.');
     } catch (e) {
-      return fail(c, `Not deleted. ${message(e)}`);
+      return fail(c, `Drawing not deleted. ${message(e)}`);
     }
   }));
 
@@ -262,7 +263,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
         [p.id, id, str(f, 'revision_code') ?? '', str(f, 'prepared_by_person_id'), str(f, 'change_note'), str(f, 'file_id')]);
       return c.json({ ok: `Revision ${str(f, 'revision_code')} added as a draft.` });
     } catch (e) {
-      return fail(c, `Not saved. ${message(e)}`);
+      return fail(c, `Revision not added. ${message(e)}`);
     }
   }));
 
@@ -272,7 +273,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     const id = c.req.param('id');
     const { f, ups } = await bodyOf(c);
     const up = ups('file')[0];
-    if (!up && !str(f, 'file_id')) return fail(c, 'Pick a file to attach.');
+    if (!up && !str(f, 'file_id')) return fail(c, 'Select a file to attach.');
     try {
       const rev = (await pool.query(`SELECT 1 FROM drawing_revision WHERE project_id = $1 AND drawing_id = $2 AND id = $3
           AND (status IN ('draft','for_review','approved') OR file_id IS NULL)`, [p.id, id, c.req.param('rev')])).rowCount;
@@ -281,7 +282,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
       const r = await pool.query(`UPDATE drawing_revision SET file_id = $4 WHERE project_id = $1 AND drawing_id = $2 AND id = $3
           AND (status IN ('draft','for_review','approved') OR file_id IS NULL)`,
         [p.id, id, c.req.param('rev'), str(f, 'file_id')]);
-      return r.rowCount ? c.json({ ok: up ? 'File attached. Its preview is being made.' : 'File attached.' })
+      return r.rowCount ? c.json({ ok: up ? 'File attached. Its preview is being generated.' : 'File attached.' })
         : fail(c, 'An issued revision keeps the file it was issued with.');
     } catch (e) {
       return fail(c, message(e));
@@ -294,7 +295,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     if (!HAND_STATUSES.includes(f.status)) return fail(c, 'Use "Issue for construction" to put a revision on site.');
     const n = (await pool.query(`UPDATE drawing_revision SET status = $1 WHERE id = $2 AND drawing_id = $3 AND project_id = $4 AND status = ANY($5)`,
       [f.status, rev, id, p.id, HAND_STATUSES])).rowCount;
-    return n ? c.json({ ok: `Set to ${STATUS_TEXT[f.status]}.` }) : fail(c, 'That revision has been issued, so its status stays.');
+    return n ? c.json({ ok: `Status changed to ${STATUS_TEXT[f.status]}.` }) : fail(c, "That revision has been issued, so its status can't be changed.");
   }));
 
   api.post(`${P}/drawings/:id{[0-9]+}/revisions/:rev{[0-9]+}/issue`, withProject(pool, async (c, p) => {
@@ -319,7 +320,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
       const n = (await pool.query(`DELETE FROM drawing_revision WHERE id = $1 AND drawing_id = $2 AND project_id = $3 AND status = 'draft'`, [rev, id, p.id])).rowCount;
       return n ? c.json({ ok: 'Draft revision deleted.' }) : fail(c, 'Only a draft revision can be deleted.');
     } catch (e) {
-      return fail(c, `Not deleted. ${message(e)}`);
+      return fail(c, `Revision not deleted. ${message(e)}`);
     }
   }));
 
@@ -345,11 +346,11 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
 
   // Upload: multipart, field `files` (several). Too big for one go: 413 with the old sentence.
   api.post(`${P}/files`, bodyLimit({ maxSize: MAX_UPLOAD_MB * 1024 * 1024,
-    onError: (c) => c.json({ error: `That is more than ${MAX_UPLOAD_MB} MB: upload fewer files at a time.` }, 413) }),
+    onError: (c) => c.json({ error: `The upload is larger than ${MAX_UPLOAD_MB} MB. Upload fewer files at a time.` }, 413) }),
   withProject(pool, async (c, p) => {
     const { ups } = await bodyOf(c);
     const list = ups('files');
-    if (!list.length) return fail(c, 'Pick at least one file.');
+    if (!list.length) return fail(c, 'Select at least one file.');
     const added: string[] = [];
     const already: string[] = [];
     try {
@@ -361,8 +362,8 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     } catch (e) {
       return fail(c, dbMessage(e));
     }
-    const msg = [added.length ? `${added.length} file${added.length > 1 ? 's' : ''} added${added.some((n) => kindOf(n) !== 'other') ? ': previews are being made' : ''}.` : '',
-      already.length ? `Already here: ${already.join(', ')}.` : ''].filter(Boolean).join(' ');
+    const msg = [added.length ? `${added.length} file${added.length > 1 ? 's' : ''} added.${added.some((n) => kindOf(n) !== 'other') ? ' Previews are being generated.' : ''}` : '',
+      already.length ? `${already.join(', ')} ${already.length > 1 ? 'were' : 'was'} already uploaded.` : ''].filter(Boolean).join(' ');
     return added.length ? c.json({ ok: msg }) : fail(c, msg);
   }));
 
@@ -385,7 +386,7 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     if (!f) return notFound(c, 'That file');
     await pool.query(`UPDATE file SET preview_status = 'pending', preview_error = NULL, preview_note = NULL WHERE id = $1 AND preview_status IN ('failed', 'ready')`, [f.id]);
     files.queue(Number(f.id));
-    return c.json({ ok: 'Making the preview again.' });
+    return c.json({ ok: 'The preview is being generated again.' });
   }));
 
   // The bytes. Keys are named by content, so they never change: cache them for a year. Nothing served here may run

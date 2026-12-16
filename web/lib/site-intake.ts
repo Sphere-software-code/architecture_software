@@ -43,8 +43,8 @@ export async function checkExcel(pool: pg.Pool, projectId: number, file: File, s
     input = await readWorkbook(buffer);
   } catch (e) {
     // A missing column is explained by readWorkbook itself; anything else means it isn't an .xlsx at all.
-    const why = e instanceof UserError ? (e as Error).message : 'it is not an Excel .xlsx file';
-    return { fileError: `Could not read "${file.name}": ${why}. Start from the template.` };
+    const why = e instanceof UserError ? (e as Error).message : 'It is not an Excel .xlsx file';
+    return { fileError: `Could not read "${file.name}". ${why.replace(/^./, (ch) => ch.toUpperCase()).replace(/\.$/, '')}. Start from the template.` };
   }
   const sha = createHash('sha256').update(buffer).digest('hex');
   return check(pool, projectId, { project_id: projectId, method: 'excel', source_filename: file.name, source_sha256: sha, parser: 'import-excel v1' }, input, source);

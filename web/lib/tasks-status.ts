@@ -2,12 +2,12 @@
 // (app/src/sections/tasks, app/src/sections/today). Plain values only, no Node or browser imports.
 
 export const STATUS_TEXT: Record<string, string> = {
-  planned: 'planned', confirmed: 'confirmed', in_progress: 'in progress', done: 'done', verified: 'verified', cancelled: 'cancelled',
+  planned: 'Planned', confirmed: 'Confirmed', in_progress: 'In progress', done: 'Done', verified: 'Verified', cancelled: 'Cancelled',
 };
 export const STATUSES = Object.keys(STATUS_TEXT);
 export const STATUS_HELP: Record<string, string> = {
-  planned: 'not started yet', confirmed: 'agreed and booked (counts as started)', in_progress: 'work under way',
-  done: 'finished', verified: 'finished and checked by the studio', cancelled: 'not happening (counts as finished for what waits on it)',
+  planned: 'Not started yet', confirmed: 'Agreed and booked (counts as started)', in_progress: 'Work under way',
+  done: 'Work completed', verified: 'Completed and checked by the studio', cancelled: 'Not going ahead (counts as completed for tasks that depend on it)',
 };
 export const COLUMNS: [string, string][] = [['waiting', 'Waiting'], ['ready', 'Ready to start'], ['confirmed', 'Confirmed'], ['in_progress', 'In progress'], ['done', 'Done']];
 /** The status a card dropped on a column gets. */

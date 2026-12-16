@@ -20,15 +20,15 @@ export function daysLate(t: TaskLike): number {
   return n > 0 ? n : 0;
 }
 
-/** Just the task numbers it waits on: "#3, #5" (the names show on hover). */
+/** Just the task numbers it depends on: "#3, #5" (the names show on hover). */
 const waitNos = (t: TaskLike) => t.waiting_nos ?? (String(t.waiting_on).match(/#\d+/g)?.join(', ') || t.waiting_on);
 const ready = (t: TaskLike) => !!t.ready_to_start || !t.waiting_on;
 
-/** "Ready to start", "Waits on #4, #5", "In progress"…, plus "Overdue by 3 days" when late. */
+/** "Ready to start", "Depends on #4, #5", "In progress"…, plus "Overdue by 3 days" when late. */
 export function TaskPill({ t }: { t: TaskLike }) {
   const late = daysLate(t);
   const main = t.status === 'planned'
-    ? (ready(t) ? <span className="pill tone-ok">Ready to start</span> : <span className="pill tone-wait" title={`Waits on ${t.waiting_on}`}>Waits on {waitNos(t)}</span>)
+    ? (ready(t) ? <span className="pill tone-ok">Ready to start</span> : <span className="pill tone-wait" title={`Depends on ${t.waiting_on}`}>Depends on {waitNos(t)}</span>)
     : t.status === 'confirmed' ? <span className="pill tone-info">Confirmed</span>
     : t.status === 'in_progress' ? <span className="pill tone-info">In progress</span>
     : t.status === 'verified' ? <span className="pill tone-ok">Verified</span>

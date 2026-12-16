@@ -15,7 +15,11 @@ import { checkExcel, checkPaste, discardBatch, intakeExamples, saveBatch, saveOn
 import { todosTickedBy } from '../todo-links.ts';
 import { fail, formOf, notFound, vocabOf, withProject, type Form, type Row } from './lib.ts';
 
-const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
+/** A stored value as shown: 'in_progress' -> 'In progress' (as words() in app/src/ui.tsx). */
+const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ').replace(/^./, (ch) => ch.toUpperCase());
+/** One checked row's problem as a sentence: "Name is required." or "Value: \"12x\" could not be read as a length." */
+const rowProblem = (e: { field?: string; message: string }) =>
+  e.field ? (e.message === 'required' ? `${words(e.field)} is required.` : `${words(e.field)}: ${e.message}.`) : `${e.message}.`;
 const MAX_UPLOAD = 5 * 1024 * 1024;
 const SEVERITY_ORDER = `array_position(ARRAY['critical','high','medium','low'], o.severity)`;
 const num = (x: unknown) => (x == null ? null : Number(x));
@@ -86,7 +90,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [p.id, ...visitValues(f)])).rows[0].id;
       // A visit of the right purpose ticks the to-dos that wait for one (migration 009): say which.
       const ticked = await todosTickedBy(pool, { site_visit_id: Number(id) });
-      return c.json({ id: Number(id), ok: `Visit added. Now record what you found.${ticked.length ? ` It ticked off ${ticked.join('; ')}.` : ''}` }, 201);
+      return c.json({ id: Number(id), ok: `Site visit added. Now record what you found.${ticked.length ? ` This visit ticked off ${ticked.join('; ')}.` : ''}` }, 201);
     } catch (e) {
       return fail(c, e);
     }
@@ -122,7 +126,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const f = await formOf(c);
     try {
       await pool.query('UPDATE site_visit SET visit_date=$1, purpose=$2, led_by_person_id=$3, attendees=$4, notes=$5 WHERE id=$6', [...visitValues(f), v.id]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
       return fail(c, e);
     }
@@ -131,9 +135,9 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
   api.post('/projects/:code/visits/:id{[0-9]+}/delete', withVisit(async (c, _p, v) => {
     try {
       await pool.query('DELETE FROM site_visit WHERE id = $1', [v.id]);
-      return c.json({ ok: 'Visit deleted.' });
+      return c.json({ ok: 'Site visit deleted.' });
     } catch {
-      return fail(c, 'Something is recorded on this visit, so it cannot be deleted.');
+      return fail(c, "This visit has records linked to it, so it can't be deleted.");
     }
   }));
 
@@ -141,10 +145,10 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     api.post(`/projects/:code/visits/:id{[0-9]+}/delete-${what}/:row{[0-9]+}`, withVisit(async (c, _p, v) => {
       try {
         const r = await pool.query(`DELETE FROM ${table} WHERE id = $1 AND site_visit_id = $2`, [c.req.param('row'), v.id]);
-        return c.json({ ok: r.rowCount ? `The ${what} was deleted.` : `That ${what} was not on this visit.` });
+        return c.json({ ok: r.rowCount ? `${words(what)} deleted.` : `That ${what} is not on this visit.` });
       } catch (e) {
         const linked = (e as { code?: string }).code === '23503';
-        return fail(c, linked ? `That ${what} has photos, approvals or a task linked to it, so it stays.` : e);
+        return fail(c, linked ? `That ${what} has photos, approvals or a task linked to it, so it can't be deleted.` : e);
       }
     }));
   }
@@ -159,7 +163,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const f = await formOf(c);
     const notes = (f.notes ?? '').replace(/\r\n/g, '\n');
     const source = f.source || 'tape';
-    if (!notes.trim()) return fail(c, 'The notes box was empty.');
+    if (!notes.trim()) return fail(c, 'Paste or type your notes first.');
     return checked(c, await checkPaste(pool, p.id, notes, source), 'line', source);
   }));
 
@@ -167,8 +171,8 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const body = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
     const file = body.file;
     const source = String(body.source || 'tape');
-    if (!(file instanceof File) || file.size === 0) return fail(c, 'Pick a file to upload.');
-    if (file.size > MAX_UPLOAD) return fail(c, 'That file is over 5 MB.', 413);
+    if (!(file instanceof File) || file.size === 0) return fail(c, 'Select a file to upload.');
+    if (file.size > MAX_UPLOAD) return fail(c, 'That file is larger than 5 MB.', 413);
     const r = await checkExcel(pool, p.id, file, source);
     if ('fileError' in r) return fail(c, r.fileError);
     return checked(c, r, 'row', source);
@@ -183,12 +187,12 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const k = r.counts;
     const parts = [[k.spaces, 'room'], [k.measurements, 'measurement'], [k.observations, 'problem'], [k.vendors_new, 'new vendor'], [k.vendor_trades, 'vendor trade']]
       .filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
-    return c.json({ ok: `Saved: ${parts.join(', ') || 'nothing'} (import #${c.req.param('batch')}).` });
+    return c.json({ ok: `${parts.length ? `Saved ${parts.join(', ')}` : 'Nothing to save'} (import #${c.req.param('batch')}).` });
   }));
 
   api.post('/projects/:code/visits/:id{[0-9]+}/imports/:batch{[0-9]+}/discard', withVisit(async (c, p) => {
     await discardBatch(pool, p.id, Number(c.req.param('batch')));
-    return c.json({ ok: `Not saved. The text stays in import #${c.req.param('batch')}.` });
+    return c.json({ ok: `Discarded. Nothing was saved, and the text is kept in import #${c.req.param('batch')}.` });
   }));
 
   // ------------------------------------------------------------ one at a time
@@ -203,7 +207,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const typed = Object.entries(f).filter(([k, x]) => typeof x === 'string' && x.trim() && k !== 'source').map(([k, x]) => `${k}: ${x}`).join('\n');
     try {
       const errors = await saveOne(pool, p.id, v.id, inp, source, `${kind}\n${typed}`);
-      if (errors.length) return fail(c, `Not saved: ${errors.map((e) => `${e.field ? `${e.field}: ` : ''}${e.message}`).join('; ')}`);
+      if (errors.length) return fail(c, `${words(kind)} not added. ${errors.map(rowProblem).join(' ')}`);
     } catch (e) {
       return fail(c, e);
     }
@@ -260,16 +264,16 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
       const t = str(f, k);
       if (!t) { mm[k] = null; continue; }
       const r = parseLength(t);
-      if ('error' in r) bad.push(`${k}: ${r.error}`); else mm[k] = r.mm;
+      if ('error' in r) bad.push(`The ${k} ${r.error}.`); else mm[k] = r.mm;
     }
-    if (bad.length) return fail(c, `Not saved. ${bad.join('; ')}`);
+    if (bad.length) return fail(c, `Changes not saved. ${bad.join(' ')}`);
     try {
       await pool.query(`UPDATE space SET name=$1, space_type=$2, floor_label=$3, length_mm=$4, width_mm=$5, height_mm=$6, notes=$7 WHERE id=$8 AND project_id=$9`,
         [str(f, 'name'), str(f, 'space_type'), str(f, 'floor_label'), mm.length, mm.width, mm.height, str(f, 'notes'), id, p.id]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
       const msg = (e as { constraint?: string }).constraint === 'space_project_id_name_key' ? 'Another room already has that name.' : null;
-      return fail(c, `Not saved. ${msg ?? dbMessage(e)}`);
+      return fail(c, `Changes not saved. ${msg ?? dbMessage(e)}`);
     }
   }));
 
@@ -290,7 +294,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
   api.post('/projects/:code/problems/:id{[0-9]+}/task', withProject(pool, async (c, p) => {
     const f = await formOf(c);
     const no = str(f, 'task_no');
-    if (no !== null && !/^\d+$/.test(no)) return fail(c, 'Pick a task.');
+    if (no !== null && !/^\d+$/.test(no)) return fail(c, 'Select a task.');
     try {
       const t = no === null ? null
         : (await pool.query('SELECT id, task_no, name FROM task WHERE project_id = $1 AND task_no = $2', [p.id, no])).rows[0] as Row | undefined;
@@ -307,7 +311,7 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     const f = await formOf(c);
     try {
       await pool.query('UPDATE observation SET status = $1 WHERE id = $2 AND project_id = $3', [f.status, c.req.param('id'), p.id]);
-      return c.json({ ok: `Problem set to ${words(f.status)}.` });
+      return c.json({ ok: `Problem status changed to ${words(f.status)}.` });
     } catch (e) {
       return fail(c, e);
     }

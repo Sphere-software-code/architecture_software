@@ -2,6 +2,7 @@
 // goes to the project's (new) address with "Saved." (ported from web/projects.ts GET+POST /:code/edit).
 import { useState } from 'react';
 import { useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router';
+import { projectStatusText } from '../../../../web/shared.ts';
 import { ApiError, load, post } from '../../api.ts';
 import { Choice, ErrorBox, Field, TextArea, Title, formValues, projectBase } from '../../ui.tsx';
 
@@ -27,7 +28,7 @@ export function EditProject() {
       const out = await post<{ ok: string; code: string }>(`${projectBase({ code })}/edit`, formValues(form));
       navigate(`${projectBase(out)}?ok=${encodeURIComponent(out.ok)}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : `Something went wrong: ${(e as Error).message}`);
+      setError(e instanceof ApiError ? e.message : `Something went wrong (${(e as Error).message}).`);
     } finally {
       setBusy(false);
     }
@@ -37,12 +38,12 @@ export function EditProject() {
     <h1>Edit {code}</h1>
     <ErrorBox msg={error} />
     <form className="grid card" onSubmit={(e) => { e.preventDefault(); void save(e.currentTarget); }}>
-      <Field name="code" label="Code (short, unique)" value={f.code} required placeholder="SPH-1" />
+      <Field name="code" label="Project code (short, unique)" value={f.code} required placeholder="SPH-1" />
       <Field name="name" label="Project name" value={f.name} required placeholder="Sharma residence, Bandra" />
-      <Choice name="client_id" label="Client" options={clients.map((c) => [String(c.id), c.name] as [string, string])} value={f.client_id} blank="(none / new below)" />
-      <Field name="new_client" label="or a new client" placeholder="Client name" />
+      <Choice name="client_id" label="Client" options={clients.map((c) => [String(c.id), c.name] as [string, string])} value={f.client_id} blank="None" />
+      <Field name="new_client" label="Or add a new client" placeholder="Client name" />
       <Choice name="project_type" label="Type" options={types} value={f.project_type || 'residential'} />
-      <Choice name="status" label="Status" options={statuses} value={f.status || 'active'} />
+      <Choice name="status" label="Status" options={statuses.map((st) => [st, projectStatusText(st)] as [string, string])} value={f.status || 'active'} />
       <Field name="city" label="City" value={f.city} />
       <Field name="site_address" label="Site address" value={f.site_address} />
       <Field name="carpet_area_sqft" label="Carpet area (sq ft)" value={f.carpet_area_sqft} type="number" step="0.01" />

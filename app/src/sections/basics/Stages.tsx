@@ -3,7 +3,7 @@
 import type { FormEvent } from 'react';
 import { useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { load, post } from '../../api.ts';
-import { ActResult, Title, fmtDate, formValues, projectBase, useAct, useCan, useProject } from '../../ui.tsx';
+import { ActResult, Title, fmtDate, formValues, projectBase, useAct, useCan, useProject, words } from '../../ui.tsx';
 
 type Stage = {
   id: number; code: string; name: string; sort_order: number;
@@ -14,10 +14,10 @@ type Data = { stages: Stage[]; warn: string[]; today: string; target_handover_da
 
 export const stagesLoader = ({ params, request }: LoaderFunctionArgs) => load<Data>(`/projects/${encodeURIComponent(params.code ?? '')}/stages`, request);
 
-const STATUSES: [string, string][] = [['not_started', 'not started'], ['in_progress', 'in progress'], ['done', 'done'], ['skipped', 'skipped']];
+const STATUSES: [string, string][] = [['not_started', 'Not started'], ['in_progress', 'In progress'], ['done', 'Done'], ['skipped', 'Skipped']];
 /** A stage's status as a pill, and the buttons that move it on. */
 const STAGE_TONE: Record<string, string> = { not_started: 'tone-plain', in_progress: 'tone-info', done: 'tone-ok', skipped: 'tone-plain' };
-const StagePill = ({ st }: { st: string }) => <span className={`pill ${STAGE_TONE[st] ?? 'tone-plain'}`}>{(STATUSES.find(([v]) => v === st) ?? [st, st])[1]}</span>;
+const StagePill = ({ st }: { st: string }) => <span className={`pill ${STAGE_TONE[st] ?? 'tone-plain'}`}>{(STATUSES.find(([v]) => v === st) ?? [st, words(st)])[1]}</span>;
 const STAGE_MOVES: Record<string, [string, string][]> = {
   not_started: [['in_progress', 'Start'], ['skipped', 'Skip']], in_progress: [['done', 'Mark done']], done: [['in_progress', 'Reopen']], skipped: [['not_started', 'Undo skip']],
 };
@@ -42,7 +42,7 @@ table.plan td{padding:6px}
 
 function Timeline({ rows, today }: { rows: Stage[]; today: string }) {
   const all = rows.flatMap((r) => [r.planned_start, r.planned_end, r.actual_start, r.actual_end].map(toDay)).filter((d): d is number => d != null);
-  if (all.length < 2) return <p className="muted small">The timeline shows once some planned dates are in.</p>;
+  if (all.length < 2) return <p className="muted small">The timeline appears once planned dates are added.</p>;
   const t = toDay(today)!;
   const lo = Math.min(...all, t), hi = Math.max(...all, t) + 1;
   const pct = (d: number) => `${(((d - lo) / (hi - lo)) * 100).toFixed(2)}%`;
@@ -51,7 +51,7 @@ function Timeline({ rows, today }: { rows: Stage[]; today: string }) {
     return s == null || e == null ? null : <div className={cls} style={{ left: pct(s), width: `calc(${pct(e + 1)} - ${pct(s)})` }} />;
   };
   return <div className="card"><div className="small muted" style={{ display: 'flex', justifyContent: 'space-between' }}>
-    <span>{fmtDate(dayText(lo))}</span><span><span className="key plan" /> planned <span className="key act" /> actual <span className="key now" /> today</span><span>{fmtDate(dayText(hi - 1))}</span></div>
+    <span>{fmtDate(dayText(lo))}</span><span><span className="key plan" /> Planned <span className="key act" /> Actual <span className="key now" /> Today</span><span>{fmtDate(dayText(hi - 1))}</span></div>
     {rows.map((r) => <div key={r.id} className="tl-row"><div className="tl-name small">{r.name}</div><div className="tl-track">
       {bar(r.planned_start, r.planned_end, 'tl-plan')}{bar(r.actual_start, r.actual_end || (r.actual_start && r.status === 'in_progress' ? today : ''), 'tl-act')}
       <div className="tl-now" style={{ left: pct(t) }} /></div></div>)}</div>;
@@ -66,7 +66,7 @@ export function Stages() {
   const act = useAct();
   const done = rows.filter((r) => r.status === 'done' || r.status === 'skipped').length;
 
-  // Save the plan; Start, Mark done and Skip (the button pressed, "move") save the dates changed too.
+  // Save plan, and Start, Mark done and Skip (the button pressed, "move") save the dates changed too.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const body = formValues(e.currentTarget);
@@ -77,32 +77,32 @@ export function Stages() {
 
   return <>
     <Title>{`Stages ${p.code}`}</Title>
-    <h1>Stages plan</h1>
+    <h1>Stage plan</h1>
     <style>{CSS}</style>
     <ActResult act={act} />
-    <p className="muted">{done} of {rows.length} stages done or skipped.{target_handover_date ? ` Target handover ${fmtDate(target_handover_date)}.` : ''} Setting a stage
-      to <b>in progress</b> or <b>done</b> fills in today's date as its actual start or end if those are empty.</p>
+    <p className="muted">{done} of {rows.length} stages done or skipped.{target_handover_date ? ` Target handover ${fmtDate(target_handover_date)}.` : ''} When a stage
+      is set to <b>In progress</b> or <b>Done</b>, today's date fills its empty actual start or end.</p>
     <Timeline rows={rows} today={today} />
-    {warn.length ? <div className="card small"><b>Worth a look</b> <span className="muted">(reminders only; nothing here stops a save)</span>
+    {warn.length ? <div className="card small"><b>Things to check</b> <span className="muted">(These reminders do not block saving.)</span>
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{warn.map((w, i) => <li key={i}>{w}</li>)}</ul></div> : null}
     {can.edit('stages')
       // Keyed by the saved plan, so the fields show what was saved (dates the server filled in) after each save.
       ? <form key={JSON.stringify(rows)} onSubmit={submit}>
-        <button className="sr-only" tabIndex={-1}>Save the plan</button>
+        <button className="sr-only" tabIndex={-1}>Save plan</button>
         <table className="plan"><tbody><tr><th>Stage</th><th>Status</th><th>Planned <span className="font-normal normal-case">start, end</span></th><th>Actual <span className="font-normal normal-case">start, end</span></th><th>Tasks done</th><th>Notes</th></tr>
           {rows.map((r) => <tr key={r.id}><td><span className="font-mono text-[12px] text-muted">{num(r.sort_order)}</span> <b className="font-medium">{r.name}</b></td>
             <td className="min-w-[210px]"><div className="flex items-center gap-1.5 whitespace-nowrap"><StagePill st={r.status} />
               {(STAGE_MOVES[r.status] ?? []).filter(([to]) => !followsTasks(r) || (to === 'done' ? r.tasks_done === r.tasks : to !== 'in_progress' || r.status !== 'done')).map(([to, text]) => <button key={to} className="light min-h-8 px-2.5 text-[12.5px]" name="move" value={`${r.id}:${to}`} disabled={act.busy}>{text}</button>)}</div></td>
             {([['planned_start', 'planned_end'], ['actual_start', 'actual_end']] as const).map((pair) => <td key={pair[0]}><div className="flex w-[150px] flex-col gap-1.5">
-              {pair.map((k) => <input key={k} type="date" aria-label={k.replace('_', ' ')} name={`s${r.id}_${k}`} defaultValue={r[k]} />)}</div></td>)}
-            <td className="small whitespace-nowrap">{r.tasks ? `${r.tasks_done} of ${r.tasks}` : <span className="muted">none</span>}</td>
+              {pair.map((k) => <input key={k} type="date" aria-label={words(k)} name={`s${r.id}_${k}`} defaultValue={r[k]} />)}</div></td>)}
+            <td className="small whitespace-nowrap">{r.tasks ? `${r.tasks_done} of ${r.tasks}` : <span className="muted">No tasks</span>}</td>
             <td><input className="min-w-36" name={`s${r.id}_notes`} defaultValue={r.notes} /></td></tr>)}
         </tbody></table>
-        <p className="mt-3 flex flex-wrap items-center gap-3"><button disabled={act.busy}>Save the plan</button><span className="small muted">Start, Mark done and Skip save the dates you changed too. A stage with tasks moves by itself: it starts when its first task starts and is done when its last task is done.</span></p></form>
+        <p className="mt-3 flex flex-wrap items-center gap-3"><button disabled={act.busy}>Save plan</button><span className="small muted">Start, Mark done and Skip also save any dates you changed. A stage with tasks starts when its first task starts and is done when its last task is done.</span></p></form>
       : <table className="plan"><tbody><tr><th>Stage</th><th>Status</th><th>Planned</th><th>Actual</th><th>Tasks done</th><th>Notes</th></tr>
         {rows.map((r) => <tr key={r.id}><td><span className="font-mono text-[12px] text-muted">{num(r.sort_order)}</span> <b className="font-medium">{r.name}</b></td><td><StagePill st={r.status} /></td>
           <td className="small whitespace-nowrap">{r.planned_start ? fmtDate(r.planned_start) : '—'}{r.planned_end ? ` → ${fmtDate(r.planned_end)}` : ''}</td>
           <td className="small whitespace-nowrap">{r.actual_start ? fmtDate(r.actual_start) : '—'}{r.actual_end ? ` → ${fmtDate(r.actual_end)}` : ''}</td>
-          <td className="small">{r.tasks ? `${r.tasks_done} of ${r.tasks}` : <span className="muted">none</span>}</td><td className="small">{r.notes}</td></tr>)}</tbody></table>}
+          <td className="small">{r.tasks ? `${r.tasks_done} of ${r.tasks}` : <span className="muted">No tasks</span>}</td><td className="small">{r.notes}</td></tr>)}</tbody></table>}
   </>;
 }

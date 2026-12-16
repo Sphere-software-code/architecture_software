@@ -43,9 +43,9 @@ const loadTasks = async (pool: pg.Pool, projectId: number) => (await pool.query(
 
 /** One line of a task's history, in words. */
 function historyText(h: Row): string {
-  if (h.action === 'created') return `created as ${STATUS_TEXT[h.new_value?.status]}`;
-  if (h.action === 'ticked' || h.action === 'unticked') return `${h.action} to-do: ${h.new_value?.todo}`;
-  return `${STATUS_TEXT[h.old_value?.status] ?? '?'} → ${STATUS_TEXT[h.new_value?.status]}`;
+  if (h.action === 'created') return `Created with status ${STATUS_TEXT[h.new_value?.status]}`;
+  if (h.action === 'ticked' || h.action === 'unticked') return `${h.action === 'ticked' ? 'Ticked' : 'Unticked'} to-do "${h.new_value?.todo}"`;
+  return `Status changed from ${STATUS_TEXT[h.old_value?.status] ?? 'Unknown'} to ${STATUS_TEXT[h.new_value?.status]}`;
 }
 
 /** Vendor choices for a task: those set up for its trade first, the rest after (the database will refuse them). No money. */
@@ -88,7 +88,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
   api.post('/projects/:code/tasks/from-template', withProject(pool, async (c, p) => {
     const f = await formOf(c);
     const retired = (await pool.query('SELECT retired_on FROM task_template_set WHERE code = $1', [f.set])).rows[0]?.retired_on;
-    if (retired) return fail(c, `That template was replaced on ${fmtDay(retired)}. Pick one from the list.`);
+    if (retired) return fail(c, `That template was replaced on ${fmtDay(retired)}. Select one from the list.`);
     try {
       const made = (await pool.query('SELECT create_tasks_from_templates($1, $2) AS n', [p.id, f.set])).rows[0].n;
       return c.json({ ok: `${made} tasks added with their prerequisites.` });
@@ -112,7 +112,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
           SELECT $1, $2, id FROM task WHERE project_id = $1 AND task_no = ANY ($3::int[])`, [p.id, t.id, waitsOn]);
         return Number(t.task_no);
       });
-      const waits = waitsOn.length ? ` It waits on ${waitsOn.sort((x, y) => x - y).map((x) => `#${x}`).join(', ')}.` : ' It waits on nothing, so it can start any time.';
+      const waits = waitsOn.length ? ` It depends on ${waitsOn.sort((x, y) => x - y).map((x) => `#${x}`).join(', ')}.` : ' It has no prerequisites, so it can start at any time.';
       return c.json({ ok: `Task #${no} added.${waits}`, no }, 201);
     } catch (e) {
       return fail(c, e);
@@ -189,7 +189,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
   api.post('/projects/:code/tasks/:no{[0-9]+}/todos', withTask(async (c, p, t) => {
     const f = await formOf(c);
     const lines = (f.text ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-    if (!lines.length) return fail(c, 'Write at least one to-do.');
+    if (!lines.length) return fail(c, 'Enter at least one to-do.');
     try {
       await tx(pool, async (db) => {
         const start = Number((await db.query('SELECT coalesce(max(sort_order), 0) AS n FROM task_todo WHERE task_id = $1', [t.id])).rows[0].n);
@@ -223,9 +223,9 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
         if (!r.rowCount) return null;
         return (await db.query('SELECT status FROM task WHERE id = $1', [t.id])).rows[0].status as string;
       });
-      if (after === null) return fail(c, 'That to-do is no longer there.');
-      const moved = after !== t.status ? ` #${t.task_no} is now ${STATUS_TEXT[after] ?? after}.` : '';
-      return c.json({ ok: `${act === 'tick' ? 'Ticked' : act === 'untick' ? 'Unticked' : 'Removed'}.${moved}`, status: after });
+      if (after === null) return fail(c, 'That to-do no longer exists.');
+      const moved = after !== t.status ? ` #${t.task_no} moved to ${STATUS_TEXT[after] ?? after}.` : '';
+      return c.json({ ok: `To-do ${act === 'tick' ? 'ticked' : act === 'untick' ? 'unticked' : 'removed'}.${moved}`, status: after });
     } catch (e) { return fail(c, e); }
   }));
 
@@ -242,7 +242,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
           WHERE id = $3`, [status, today(), t.id]);
         return Number((await db.query(`SELECT count(DISTINCT task_id) FROM notification WHERE project_id = $1 AND created_at = now()`, [p.id])).rows[0].count);
       });
-      return c.json({ ok: `#${t.task_no} is now ${STATUS_TEXT[status] ?? status}.${unblocked ? ` ${unblocked} task${unblocked > 1 ? 's' : ''} can start now: alert${unblocked > 1 ? 's' : ''} sent.` : ''}` });
+      return c.json({ ok: `#${t.task_no} moved to ${STATUS_TEXT[status] ?? status}.${unblocked ? ` ${unblocked} task${unblocked > 1 ? 's' : ''} can now start. Notifications sent.` : ''}` });
     } catch (e) {
       return fail(c, e);
     }
@@ -255,9 +255,9 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
           actual_start=$8, actual_end=$9, description=$10, notes=$11 WHERE id=$12`,
         [str(f, 'name'), n(f, 'stage_id'), n(f, 'trade_id'), n(f, 'space_id'), n(f, 'owner_person_id'), str(f, 'planned_start'), str(f, 'planned_end'),
           str(f, 'actual_start'), str(f, 'actual_end'), str(f, 'description'), str(f, 'notes'), t.id]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
-      return fail(c, `Not saved. ${dbMessage(e)}`);
+      return fail(c, `Changes not saved. ${dbMessage(e)}`);
     }
   }));
 
@@ -267,7 +267,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
     try {
       await pool.query(`INSERT INTO task_dependency (project_id, task_id, depends_on_task_id)
         SELECT $1, $2, id FROM task WHERE project_id = $1 AND task_no = $3`, [p.id, t.id, f.prereq]);
-      return c.json({ ok: `#${t.task_no} now waits on #${f.prereq}.` });
+      return c.json({ ok: `#${t.task_no} now depends on #${f.prereq}.` });
     } catch (e) {
       return fail(c, e);
     }
@@ -277,7 +277,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
     try {
       await pool.query(`DELETE FROM task_dependency WHERE task_id = $1 AND depends_on_task_id = (SELECT id FROM task WHERE project_id = $2 AND task_no = $3)`,
         [t.id, p.id, c.req.param('pre')]);
-      return c.json({ ok: `#${t.task_no} no longer waits on #${c.req.param('pre')}.` });
+      return c.json({ ok: `#${t.task_no} no longer depends on #${c.req.param('pre')}.` });
     } catch (e) {
       return fail(c, e);
     }
@@ -288,7 +288,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
     const f = await formOf(c);
     try {
       await pool.query('INSERT INTO task_participant (project_id, task_id, role, person_id) VALUES ($1,$2,$3,$4)', [p.id, t.id, f.role, n(f, 'person_id')]);
-      return c.json({ ok: 'Added.' });
+      return c.json({ ok: 'Added to the task.' });
     } catch (e) {
       return fail(c, e);
     }
@@ -297,7 +297,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
   api.post('/projects/:code/tasks/:no{[0-9]+}/people/:id{[0-9]+}/remove', withTask(async (c, _p, t) => {
     try {
       await pool.query('DELETE FROM task_participant WHERE id = $1 AND task_id = $2', [c.req.param('id'), t.id]);
-      return c.json({ ok: 'Removed.' });
+      return c.json({ ok: 'Removed from the task.' });
     } catch (e) {
       return fail(c, e);
     }

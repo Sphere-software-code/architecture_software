@@ -50,8 +50,8 @@ export function nextRevisionCode(last: string | null | undefined): string {
 
 /** Revision statuses as people read them. */
 export const STATUS_TEXT: Record<string, string> = {
-  draft: 'draft', for_review: 'for review', approved: 'approved',
-  issued_for_construction: 'GFC: on site', superseded: 'superseded',
+  draft: 'Draft', for_review: 'For review', approved: 'Approved',
+  issued_for_construction: 'GFC (on site)', superseded: 'Superseded',
 };
 /** Statuses a person sets by hand; GFC goes through issue_for_construction(), superseded follows from it. */
 export const HAND_STATUSES = ['draft', 'for_review', 'approved'];

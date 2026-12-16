@@ -78,7 +78,7 @@ The look is Tailwind CSS: `web/styles.css` is built to `web/public/app.css` (not
 
 The look follows the studio demo (architecture.sphere-software.com): Geist and Geist Mono for type (served from `node_modules`, no outside requests), Lucide icons in `web/icons.ts`. A project's parts sit on one line: Overview, Team, Stages, Site visits, Rooms, Problems, Tasks, Vendors, Drawings. Status changes are buttons ("Start", "Mark done", "Resolved"), not dropdowns; a choice of five or fewer shows as pills.
 
-**Who you are.** The site opens on "Who are you?": pick your name (no password; reaching the site at all needs the SSH tunnel). The choice is a cookie for 60 days; "Switch person" at the bottom of the menu changes it. Each role gets its own **Today** page and its own parts of a project; the server refuses the rest, whatever the screen shows (`web/access.ts`, tested in `tests/access.test.ts`):
+**Who you are.** The site opens on "Select your profile": pick your name (there is no password or login, so anyone who can reach the address can pick any profile). The choice is a cookie for 60 days; "Switch profile" changes it. Each role gets its own **Today** page and its own parts of a project; the server refuses the rest, whatever the screen shows (`web/access.ts`, tested in `tests/access.test.ts`):
 
 | Role | Projects | Can change | Tasks |
 |---|---|---|---|
@@ -131,7 +131,7 @@ all open before signing in, because browsers fetch the manifest and icons withou
 worker keeps only the files every page shares (styles, fonts, the drawing viewers, icons) and swaps them at each
 release (`VERSION` plus the stylesheet's hash). Pages are never kept: they show one person's data, and a phone can be
 shared. Without a connection, opening a page shows "No connection"; a form sent offline fails as it would in the
-browser. An installed app can keep its own cookies, so it may ask "Who are you?" once more.
+browser. An installed app can keep its own cookies, so it may ask "Select your profile" once more.
 
 ## Getting data in
 

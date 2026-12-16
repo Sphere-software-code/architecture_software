@@ -54,21 +54,21 @@ export function Drawing() {
     : edit
       ? <><form className="m-0" onSubmit={(e) => e.preventDefault()}>
         <label className="btn" style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>Upload file<input type="file" name="file" accept={DRAWING_ACCEPT} hidden onChange={(e) => upload(r, e.currentTarget)} /></label></form>
-        {files.length ? <details className="small" style={{ marginTop: 6 }}><summary>or one already uploaded</summary>
+        {files.length ? <details className="small" style={{ marginTop: 6 }}><summary>Or attach an uploaded file</summary>
           <form style={{ display: 'flex', gap: 6, marginTop: 6 }} onSubmit={(e) => { e.preventDefault(); void act.run(() => post(`${url}/revisions/${r.id}/file`, formValues(e.currentTarget))); }}>
             <select name="file_id" aria-label={`File for ${r.revision_code}`}>{files.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
             <button className="btn light" disabled={act.busy}>Attach</button></form></details> : null}</>
-      : <span className="small muted">none</span>;
+      : <span className="small muted">No file</span>;
 
   const revRow = (r: Rev) => <tr key={r.id}><td><b>{r.revision_code}</b></td><td><RevPill status={r.status} /></td><td>{fileCell(r)}</td><td className="small">{r.change_note ?? ''}</td>
     <td className="small">{r.prepared_by ?? ''}</td><td className="small">{fmtTime(r.created_at)}</td><td className="small">{r.issued_at ? fmtTime(r.issued_at) : ''}</td>
     <td>{HAND_STATUSES.includes(r.status) ? (edit ? <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       <form style={{ display: 'flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); void act.run(() => post(`${url}/revisions/${r.id}/status`, formValues(e.currentTarget))); }}>
-        <select name="status" defaultValue={r.status} key={r.status}>{HAND_STATUSES.map((s) => <option key={s} value={s}>{STATUS_TEXT[s]}</option>)}</select>
-        <button className="btn light" disabled={act.busy}>Set</button></form>
+        <select name="status" defaultValue={r.status} key={r.status}>{HAND_STATUSES.map((s) => <option key={s} value={s}>{words(STATUS_TEXT[s] ?? s)}</option>)}</select>
+        <button className="btn light" disabled={act.busy}>Set status</button></form>
       <form onSubmit={(e) => { e.preventDefault(); void act.run(() => post(`${url}/revisions/${r.id}/issue`)); }}><button disabled={act.busy}>Issue for construction</button></form>
       {r.status === 'draft' ? <form onSubmit={(e) => { e.preventDefault(); void act.run(() => post(`${url}/revisions/${r.id}/delete`)); }}><button className="btn light" disabled={act.busy}>Delete</button></form> : null}</div> : null)
-      : <span className="small muted">{r.status === 'superseded' ? 'replaced on site' : 'the set site works from'}</span>}</td></tr>;
+      : <span className="small muted">{r.status === 'superseded' ? 'Replaced on site' : 'Current site revision'}</span>}</td></tr>;
 
   return <>
     <Title>{`${d.number} ${p.code}`}</Title>
@@ -78,7 +78,7 @@ export function Drawing() {
     <ActResult act={act} />
     <ErrorBox msg={deleting.error} />
     <div className="card"><dl><dt>Discipline</dt><dd>{words(d.discipline)}</dd><dt>Room</dt><dd>{d.room ?? '—'}</dd>
-      <dt>On site</dt><dd>{gfc ? <><b>{gfc.revision_code}</b>, issued {fmtTime(gfc.issued_at)}</> : 'Nothing issued for construction yet'}</dd>
+      <dt>GFC revision</dt><dd>{gfc ? <><b>{gfc.revision_code}</b>, issued {fmtTime(gfc.issued_at)}</> : 'Not issued for construction yet'}</dd>
       <dt>Notes</dt><dd>{d.notes ?? '—'}</dd></dl>
       {edit ? <details style={{ marginTop: 10 }}><summary className="small">Edit drawing</summary>
         <form className="grid" style={{ marginTop: 10 }} key={`${d.number}|${d.title}|${d.discipline}|${d.space_id}|${d.notes}`}
@@ -86,26 +86,25 @@ export function Drawing() {
           <Field name="number" label="Number" value={d.number} required placeholder="A-101" />
           <Field name="title" label="Title" value={d.title} required placeholder="Living room furniture layout" />
           <Choice name="discipline" label="Discipline" options={l.disciplines} value={d.discipline || 'interior'} required />
-          <Choice name="space_id" label="Room" options={l.rooms} value={d.space_id} blank={l.rooms.length ? '(whole home or several rooms)' : '(no rooms yet)'} />
+          <Choice name="space_id" label="Room" options={l.rooms} value={d.space_id} blank={l.rooms.length ? 'Whole home or several rooms' : 'No rooms yet'} />
           <TextArea name="notes" label="Notes" value={d.notes} />
           <div><button disabled={act.busy}>Save</button></div></form>
         {issued ? null : <form style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); void remove(); }}>
-          <button className="btn light" disabled={deleting.busy}>Delete this drawing</button> <span className="small muted">only while nothing has been issued</span></form>}
+          <button className="btn light" disabled={deleting.busy}>Delete this drawing</button> <span className="small muted">Available while no revision has been issued.</span></form>}
       </details> : null}</div>
     <h2>Revisions ({revs.length})</h2>
-    {revs.length ? <table><tbody><tr><th>Rev</th><th>Status</th><th>File</th><th>What changed</th><th>Prepared by</th><th>Added</th><th>Issued</th><th></th></tr>{revs.map(revRow)}</tbody></table>
+    {revs.length ? <table><tbody><tr><th>Revision</th><th>Status</th><th>File</th><th>Change note</th><th>Prepared by</th><th>Added</th><th>Issued</th><th></th></tr>{revs.map(revRow)}</tbody></table>
       : <p className="muted">No revisions yet.</p>}
-    <p className="small muted">Draft → for review → approved by hand. <b>Issue for construction</b> puts a revision on site and marks the one there now superseded, in one step.
-      Client approvals on a revision come with the Approvals screen.</p>
+    <p className="small muted">Draft, For review and Approved are set by hand. <b>Issue for construction</b> puts a revision on site and marks the previous one superseded in a single step.</p>
     {edit ? <>
       <h2>Add a revision</h2>
       <form className="grid card" key={`${revs.length}|${revs[0]?.id}`} onSubmit={(e) => { e.preventDefault(); void act.run(() => post(`${url}/revisions`, new FormData(e.currentTarget))); }}>
-        <label>File <span className="font-normal text-muted">(the DWG or PDF of this revision)</span><input type="file" name="file" accept={DRAWING_ACCEPT} className="mt-1 block w-full" /></label>
+        <label>File <span className="font-normal text-muted">DWG or PDF of this revision.</span><input type="file" name="file" accept={DRAWING_ACCEPT} className="mt-1 block w-full" /></label>
         <Field name="revision_code" label="Revision" value={nextRevisionCode(revs[0]?.revision_code)} required placeholder="R1" />
         <Choice name="prepared_by_person_id" label="Prepared by" options={l.team} blank="" />
-        <TextArea name="change_note" label="What changed" />
-        {files.length ? <Choice name="file_id" label="Or a file already uploaded" options={files} blank="none" /> : null}
-        <div><button disabled={act.busy}>Add revision</button> <span className="small muted">starts as a draft</span></div></form>
+        <TextArea name="change_note" label="Change note" />
+        {files.length ? <Choice name="file_id" label="Or an uploaded file" options={files} blank="None" /> : null}
+        <div><button disabled={act.busy}>Add revision</button> <span className="small muted">New revisions start as drafts.</span></div></form>
     </> : null}
   </>;
 }

@@ -17,7 +17,7 @@ import { routes as site } from './sections/site/routes.tsx';
 import { routes as tasks } from './sections/tasks/routes.tsx';
 import { routes as drawings } from './sections/drawings/routes.tsx';
 
-const NotFound = () => <><Title>Not found</Title><h1>Not found</h1><p className="text-muted">There is no page at this address.</p><p><a href="/today">Go to Today</a></p></>;
+const NotFound = () => <><Title>Page not found</Title><h1>Page not found</h1><p className="text-muted">There is no page at this address.</p><p><a href="/today">Go to Today</a></p></>;
 
 const router = createBrowserRouter([
   {

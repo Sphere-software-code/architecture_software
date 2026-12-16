@@ -30,15 +30,15 @@ export function Register() {
     <RevStyles />
     <h1>Drawings</h1>
     <DrawingsSwitch base={base} on="drawings" nFiles={nFiles} />
-    <Toolbar left={<>Site works only from the revision marked <b>GFC</b> (Good for Construction): one per drawing; issuing a newer one supersedes the old.</>}>
+    <Toolbar left={<>Site work uses only the revision marked <b>GFC</b> (Good for Construction). Each drawing has one, and issuing a newer revision supersedes it.</>}>
       {edit ? <AddButton label="Add drawings" onClick={() => setAdding(true)} /> : null}</Toolbar>
     {rows.length ? <>
-      <p className="small">{rows.length} drawing{rows.length === 1 ? '' : 's'} · {onSite} issued for construction{behind ? <> · <span className="behind">{behind} with a newer revision not yet on site</span></> : null}</p>
-      <table><tbody><tr><th>Number</th><th>Title</th><th>Discipline</th><th>Room</th><th>On site (GFC)</th><th>Latest revision</th><th>Revisions</th></tr>
+      <p className="small">{onSite} of {rows.length} drawing{rows.length === 1 ? '' : 's'} issued for construction{behind ? <> · <span className="behind">{behind} with a newer revision not yet on site</span></> : null}</p>
+      <table><tbody><tr><th>Number</th><th>Title</th><th>Discipline</th><th>Room</th><th>GFC revision</th><th>Latest revision</th><th>Revisions</th></tr>
         {rows.map((r) => <tr key={r.id}><td><Link to={`${base}/drawings/${r.id}`}><b>{r.number}</b></Link></td><td>{r.title}</td><td>{words(r.discipline)}</td><td>{r.room ?? ''}</td>
-          <td>{r.gfc_code ? <><b>{r.gfc_code}</b> <span className="small muted">{fmtTime(r.gfc_issued_at)}</span></> : <span className="muted small">none issued</span>}</td>
-          <td>{r.latest_code ? <>{r.latest_code} <RevPill status={r.latest_status ?? ''} />{r.gfc_code && r.latest_code !== r.gfc_code ? <> <span className="small behind">not on site yet</span></> : null}</>
-            : <span className="muted small">no revisions</span>}</td>
+          <td>{r.gfc_code ? <><b>{r.gfc_code}</b> <span className="small muted">{fmtTime(r.gfc_issued_at)}</span></> : <span className="muted small">Not issued</span>}</td>
+          <td>{r.latest_code ? <>{r.latest_code} <RevPill status={r.latest_status ?? ''} />{r.gfc_code && r.latest_code !== r.gfc_code ? <> <span className="small behind">Not yet on site</span></> : null}</>
+            : <span className="muted small">No revisions</span>}</td>
           <td>{r.revisions}</td></tr>)}</tbody></table>
     </> : <p className="muted">No drawings yet.</p>}
     {edit ? <Dialog title="Add drawings" open={adding} onClose={() => setAdding(false)}><AddDrawings base={base} nextNo={nextNo} l={form} /></Dialog> : null}
@@ -67,18 +67,18 @@ function AddDrawings({ base, nextNo, l }: { base: string; nextNo: string; l: Lis
     if (out) navigate(`${base}/drawings${out.id ? `/${out.id}` : ''}?ok=${encodeURIComponent(out.ok)}`);
   }}>
     <ErrorBox msg={act.error} />
-    <label>Drawing files <span className="font-normal text-muted">(DWG, PDF or DXF; pick several to add several at once)</span>
+    <label>Drawing files <span className="font-normal text-muted">DWG, PDF or DXF. Select several files to add several drawings at once.</span>
       <input type="file" name="files" multiple accept={DRAWING_ACCEPT} className="mt-1 block w-full" onChange={(e) => picked(e.currentTarget)} /></label>
-    <p className="small muted" style={{ margin: 0 }}>A file named like <b>A-101 Living room R1.dwg</b> fills in the number, title and revision. If that number is already on the register, the file becomes its next revision.</p>
-    <div hidden={n > 1} className="grid gap-3 md:grid-cols-2"><Field name="number" label="Number" placeholder={`${nextNo} (the next free one)`} />
-      <Field name="title" label="Title" placeholder="from the file name, or type one" /></div>
-    <p hidden={n <= 1} className="small" style={{ margin: 0 }}>{n > 1 ? `${n} files: each becomes a drawing named from its file name, or the next revision of a drawing already here.` : ''}</p>
+    <p className="small muted" style={{ margin: 0 }}>A file named like <b>A-101 Living room R1.dwg</b> fills in the number, title and revision. If the number is already in the register, the file is added as its next revision.</p>
+    <div hidden={n > 1} className="grid gap-3 md:grid-cols-2"><Field name="number" label="Number" placeholder={`${nextNo} (next available)`} />
+      <Field name="title" label="Title" placeholder="Taken from the file name, or enter a title" /></div>
+    <p hidden={n <= 1} className="small" style={{ margin: 0 }}>{n > 1 ? `${n} files selected. Each becomes a new drawing named from its file name, or the next revision of an existing drawing.` : ''}</p>
     <div className="grid gap-3 md:grid-cols-2"><Choice name="discipline" label="Discipline" options={l.disciplines} value="interior" required />
-      {l.rooms.length ? <Choice name="space_id" label="Room" options={l.rooms} blank="(whole home or several rooms)" /> : null}</div>
-    <details><summary className="small">More: revision, prepared by, notes</summary><div className="grid gap-3" style={{ marginTop: 8 }}>
+      {l.rooms.length ? <Choice name="space_id" label="Room" options={l.rooms} blank="Whole home or several rooms" /> : null}</div>
+    <details><summary className="small">More options (revision, prepared by, notes)</summary><div className="grid gap-3" style={{ marginTop: 8 }}>
       <Field name="first_revision" label="Revision" value="R0" placeholder="R0" />
-      <Choice name="prepared_by_person_id" label="Prepared by" options={l.team} blank="me" />
+      <Choice name="prepared_by_person_id" label="Prepared by" options={l.team} blank="Me" />
       <TextArea name="notes" label="Notes" /></div></details>
-    <div><button disabled={act.busy}>{act.busy ? 'Adding…' : 'Add'}</button> <span className="small muted">revisions start as drafts; the file is also kept under Files</span></div>
+    <div><button disabled={act.busy}>{act.busy ? 'Adding…' : 'Add'}</button> <span className="small muted">Revisions start as drafts. Each file is also kept under Files.</span></div>
   </form>;
 }

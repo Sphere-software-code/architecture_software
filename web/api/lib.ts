@@ -20,7 +20,7 @@ export const jsonOf = async <T = Record<string, unknown>>(c: Context): Promise<T
 /** A refused or failed change: one readable sentence (database errors through dbMessage), status 400. */
 export const fail = (c: Context, e: unknown, status: 400 | 404 | 409 | 413 | 422 = 400) =>
   c.json({ error: typeof e === 'string' ? e : dbMessage(e) }, status);
-export const notFound = (c: Context, what = 'That') => c.json({ error: `${what} doesn't exist (any more).` }, 404);
+export const notFound = (c: Context, what = 'That') => c.json({ error: `${what} doesn't exist or has been deleted.` }, 404);
 
 /**
  * Runs h with the project named by :code (case doesn't matter), or answers 404. The role check has already run.

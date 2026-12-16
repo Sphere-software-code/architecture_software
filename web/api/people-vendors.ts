@@ -11,11 +11,12 @@ import { allowed } from '../../scripts/lib/vocab.ts';
 import { fail, formOf, notFound, vocabOf, withProject, type Form, type Row } from './lib.ts';
 
 const DOES = ['design', 'supply', 'install', 'maintain'] as const;
-const ROLE_TEXT: Record<string, string> = { doer: 'does it', checker: 'checks it', approver: 'approves it' };
+/** A vendor's role on a task, in the confirmation ("… added to #12 as reviewer."). The stored values stay doer, checker, approver. */
+const ROLE_AS: Record<string, string> = { doer: 'the responsible vendor', checker: 'reviewer', approver: 'approver' };
 
 const VENDOR_MESSAGES: Record<string, string> = {
-  vendor_trade_does_something: 'Tick at least one of design, supply, install or maintain.',
-  vendor_trade_pkey: 'This vendor already has that trade: change its ticks in the table instead.',
+  vendor_trade_does_something: 'Select at least one of Design, Supply, Install or Maintain.',
+  vendor_trade_pkey: 'This vendor already has that trade. Change its scope in the Trades table instead.',
   vendor_name_check: 'The vendor needs a name.',
   task_participant_vendor_uq: 'That vendor already has that role on this task.',
 };
@@ -73,7 +74,7 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
     try {
       await pool.query('UPDATE person SET full_name=$1, role=$2, email=$3, phone=$4, notes=$5, is_active=$6 WHERE id=$7',
         [...personValues(f), f.is_active !== 'false', c.req.param('id')]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
       return fail(c, e);
     }
@@ -115,7 +116,7 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
       return c.json({ ok: 'Vendor added.', id });
     } catch (e) {
       await db.query('ROLLBACK');
-      return fail(c, `Not added. ${vendorError(e)}`);
+      return fail(c, `Vendor not added. ${vendorError(e)}`);
     } finally {
       db.release();
     }
@@ -144,9 +145,9 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
     try {
       await pool.query(`UPDATE vendor SET name=$1, vendor_type=$2, contact_person=$3, phone=$4, whatsapp=$5, email=$6, city=$7, address=$8, gstin=$9, notes=$10,
         is_active=$11 WHERE id=$12`, [...vendorValues(f), f.is_active !== 'false', c.req.param('id')]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Changes saved.' });
     } catch (e) {
-      return fail(c, `Not saved. ${vendorError(e)}`);
+      return fail(c, `Changes not saved. ${vendorError(e)}`);
     }
   });
 
@@ -157,7 +158,7 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
         [c.req.param('id'), f.trade_id || null, ...flags(f)]);
       return c.json({ ok: 'Trade added.' });
     } catch (e) {
-      return fail(c, `Not added. ${vendorError(e)}`);
+      return fail(c, `Trade not added. ${vendorError(e)}`);
     }
   });
 
@@ -167,9 +168,9 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
     try {
       await pool.query(`UPDATE vendor_trade SET does_design=$3, does_supply=$4, does_install=$5, does_maintain=$6 WHERE vendor_id=$1 AND trade_id=$2`,
         [id, trade, ...flags(f)]);
-      return c.json({ ok: 'Saved.' });
+      return c.json({ ok: 'Scope saved.' });
     } catch (e) {
-      return fail(c, `Not saved. ${vendorError(e)}`);
+      return fail(c, `Scope not saved. ${vendorError(e)}`);
     }
   });
 
@@ -179,7 +180,7 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
       await pool.query('DELETE FROM vendor_trade WHERE vendor_id = $1 AND trade_id = $2', [id, trade]);
       return c.json({ ok: 'Trade removed.' });
     } catch (e) {
-      return fail(c, `Not removed. ${vendorError(e)}`);
+      return fail(c, `Trade not removed. ${vendorError(e)}`);
     }
   });
 
@@ -209,16 +210,16 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
   // The tab's pop-up: a task and a vendor.
   api.post('/projects/:code/vendors', withProject(pool, async (c, p) => {
     const f = await formOf(c);
-    if (!f.task_no || !f.vendor_id) return fail(c, 'Pick a task and a vendor.');
+    if (!f.task_no || !f.vendor_id) return fail(c, 'Select a task and a vendor.');
     const role = f.role || 'doer';
     try {
       const r = await pool.query(`INSERT INTO task_participant (project_id, task_id, role, vendor_id)
         SELECT $1, id, $3, $4 FROM task WHERE project_id = $1 AND task_no = $2
         RETURNING (SELECT name FROM vendor WHERE id = $4) AS name`, [p.id, f.task_no, role, f.vendor_id]);
-      if (!r.rowCount) return fail(c, `No task #${f.task_no} on this project.`);
-      return c.json({ ok: `${r.rows[0].name} put on #${f.task_no} (${ROLE_TEXT[role] ?? role}).` });
+      if (!r.rowCount) return fail(c, `There is no task #${f.task_no} on this project.`);
+      return c.json({ ok: `${r.rows[0].name} added to #${f.task_no} as ${ROLE_AS[role] ?? role}.` });
     } catch (e) {
-      return fail(c, `Not added. ${vendorError(e)}`);
+      return fail(c, `Vendor not added. ${vendorError(e)}`);
     }
   }));
 
@@ -226,13 +227,13 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
   api.post('/projects/:code/tasks/:no{[0-9]+}/vendors', withProject(pool, async (c, p) => {
     const no = c.req.param('no')!;
     const f = await formOf(c);
-    if (!f.vendor_id) return fail(c, 'Pick a vendor.');
+    if (!f.vendor_id) return fail(c, 'Select a vendor.');
     try {
       const r = await pool.query(`INSERT INTO task_participant (project_id, task_id, role, vendor_id)
         SELECT $1, id, $3, $4 FROM task WHERE project_id = $1 AND task_no = $2
         RETURNING (SELECT name FROM vendor WHERE id = $4) AS name`, [p.id, no, f.role || 'doer', f.vendor_id]);
-      if (!r.rowCount) return fail(c, `No task #${no} on this project.`);
-      return c.json({ ok: `${r.rows[0].name ?? 'Vendor'} put on #${no}.` });
+      if (!r.rowCount) return fail(c, `There is no task #${no} on this project.`);
+      return c.json({ ok: `${r.rows[0].name ?? 'Vendor'} added to #${no}.` });
     } catch (e) {
       return fail(c, vendorError(e));
     }
@@ -244,7 +245,7 @@ export function peopleVendorsApi(api: Hono, { pool }: ApiDeps): void {
     try {
       await pool.query(`DELETE FROM task_participant WHERE id = $1 AND vendor_id IS NOT NULL
                          AND task_id = (SELECT id FROM task WHERE project_id = $2 AND task_no = $3)`, [c.req.param('id'), p.id, no]);
-      return c.json({ ok: `Vendor taken off #${no}.` });
+      return c.json({ ok: `Vendor removed from #${no}.` });
     } catch (e) {
       return fail(c, e);
     }

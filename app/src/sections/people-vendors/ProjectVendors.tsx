@@ -47,29 +47,29 @@ export function ProjectVendors() {
     <h1>Vendors on tasks</h1>
     <ActResult act={act} />
     {all.length ? <>
-      <Toolbar left={<><b className="text-fg">{withVendor}</b> of {all.length} tasks have a vendor{need ? <> · <b className="text-wait">{need}</b> unfinished still need one</> : null}</>}>
-        {edit ? <AddButton label="Put a vendor on a task" onClick={() => open(null)} /> : null}</Toolbar>
-      <div className="mb-3 flex flex-wrap gap-1.5">{filter('need', 'Need a vendor', need)}{filter('has', 'Have a vendor', withVendor)}{filter('all', 'All tasks', all.length)}</div>
-      {tasks.length ? <table><thead><tr><th className="w-12">#</th><th>Task</th><th>Trade</th><th>Vendors on it</th><th></th></tr></thead><tbody>
+      <Toolbar left={<><b className="text-fg">{withVendor}</b> of {all.length} tasks have a vendor{need ? <> · <b className="text-wait">{need}</b> open task{need === 1 ? ' needs' : 's need'} one</> : null}</>}>
+        {edit ? <AddButton label="Add a vendor to a task" onClick={() => open(null)} /> : null}</Toolbar>
+      <div className="mb-3 flex flex-wrap gap-1.5">{filter('need', 'Needs a vendor', need)}{filter('has', 'Has a vendor', withVendor)}{filter('all', 'All tasks', all.length)}</div>
+      {tasks.length ? <table><thead><tr><th className="w-12">#</th><th>Task</th><th>Trade</th><th>Vendors</th><th></th></tr></thead><tbody>
         {tasks.map((t) => <tr key={t.task_no}><td className="text-muted">{t.task_no}</td>
           <td><Link to={`${base}/tasks/${t.task_no}`}>{t.name}</Link> <span className="text-xs text-muted">{words(t.status)}</span></td>
-          <td className="text-[13px]">{t.trade ?? <span className="text-muted">no trade</span>}</td>
+          <td className="text-[13px]">{t.trade ?? <span className="text-muted">No trade</span>}</td>
           <td><div className="flex flex-wrap gap-1.5">{(t.vendors ?? []).map((v) => <span key={v.id} className={`${ROLE_CHIP[v.role] ?? 'bg-fill'} inline-flex items-center gap-1 rounded-full py-0.5 pr-1 pl-2.5 text-xs font-semibold`}>
             <Link to={`/vendors/${v.vendor_id}`} className="text-inherit">{v.name}</Link><span className="font-normal opacity-75">{ROLE_TEXT[v.role]}</span>
             {edit ? <button type="button" disabled={act.busy} onClick={() => act.run(() => post(`${base}/tasks/${t.task_no}/vendors/${v.id}/remove`, {}))}
               className="grid size-5 min-h-0 place-items-center rounded-full border-0 bg-transparent p-0 text-sm leading-none text-current shadow-none hover:bg-black/10"
-              title={`Take ${v.name} off this task`} aria-label={`Take ${v.name} off this task`}>×</button> : null}</span>)}
-            {t.vendors ? null : <span className={`text-[13px] ${needsOne(t) ? 'text-wait' : 'text-muted'}`}>{needsOne(t) ? 'needs a vendor' : 'none'}</span>}</div></td>
-          <td className="text-right">{edit ? <button type="button" className="light" onClick={() => open(t.task_no)}>+ Vendor</button> : null}</td></tr>)}
+              title={`Remove ${v.name} from this task`} aria-label={`Remove ${v.name} from this task`}>×</button> : null}</span>)}
+            {t.vendors ? null : <span className={`text-[13px] ${needsOne(t) ? 'text-wait' : 'text-muted'}`}>{needsOne(t) ? 'Needs a vendor' : 'No vendor'}</span>}</div></td>
+          <td className="text-right">{edit ? <button type="button" className="light" onClick={() => open(t.task_no)}>Add vendor</button> : null}</td></tr>)}
       </tbody></table>
-        : <p className="text-muted">{show === 'need' ? 'Every unfinished task with a trade has a vendor.' : 'No task has a vendor yet.'}</p>}
-    </> : <p className="muted">No tasks yet: add them on the <Link to={`${base}/tasks`}>Tasks</Link> page first.</p>}
-    <details className="box small mt-4"><summary>Rules the database keeps</summary><ul>
-      <li>A vendor can only be put on a task whose trade they are set up for (on the <Link to="/vendors">Vendors</Link> page).</li>
-      <li>A task's trade can't be changed to one its vendors don't have.</li>
-      <li>A vendor's trade can't be removed while they are on an unfinished task of that trade.</li></ul></details>
-    <p className="small muted">Vendor missing? Add them on <Link to="/vendors">Vendors</Link>.</p>
-    {edit && all.length ? <Dialog title="Put a vendor on a task" open={adding} onClose={() => setAdding(false)}>
+        : <p className="text-muted">{show === 'need' ? 'Every open task with a trade has a vendor.' : 'No tasks have a vendor yet.'}</p>}
+    </> : <p className="muted">No tasks yet. Add them on the <Link to={`${base}/tasks`}>Tasks</Link> page first.</p>}
+    <details className="box small mt-4"><summary>How this works</summary><ul>
+      <li>A vendor can only be added to a task in a trade they are set up for on the <Link to="/vendors">Vendors</Link> page.</li>
+      <li>A task's trade can't be changed to one that its vendors aren't set up for.</li>
+      <li>A vendor's trade can't be removed while they are on an open task in that trade.</li></ul></details>
+    <p className="small muted">Vendor not listed? Add it on the <Link to="/vendors">Vendors</Link> page.</p>
+    {edit && all.length ? <Dialog title="Add a vendor to a task" open={adding} onClose={() => setAdding(false)}>
       <PutVendor tasks={all} vendors={vendors} first={taskNo ?? all[0].task_no} act={act} url={url} done={() => setAdding(false)} />
     </Dialog> : null}
   </>;
@@ -92,11 +92,11 @@ function PutVendor({ tasks, vendors, first, act, url, done }: {
     <label><span className="lbl">Task</span><select name="task_no" required value={no} onChange={(e) => setNo(Number(e.target.value))}>
       {tasks.map((x) => <option key={x.task_no} value={x.task_no}>#{x.task_no} {x.name}{x.trade ? ` · ${x.trade}` : ''}</option>)}</select></label>
     <label><span className="lbl">Vendor</span><select name="vendor_id" required autoFocus value={chosen} onChange={(e) => setVendorId(e.target.value)}>
-      <option value="">Pick a vendor</option>{fits.map((v) => <option key={v.id} value={v.id}>{v.name}{v.city ? ` (${v.city})` : ''}</option>)}</select>
-      <span className="text-xs font-normal text-muted">{t?.trade_id ? `Only vendors set up for ${t.trade} are listed.` : 'This task has no trade, so any vendor can go on it.'}</span></label>
+      <option value="">Select a vendor</option>{fits.map((v) => <option key={v.id} value={v.id}>{v.name}{v.city ? ` (${v.city})` : ''}</option>)}</select>
+      <span className="text-xs font-normal text-muted">{t?.trade_id ? `Only vendors set up for ${t.trade} are listed.` : 'This task has no trade, so any vendor can be added.'}</span></label>
     {fits.length ? null : <p className="err m-0">No vendor is set up for <b>{t?.trade}</b> yet. Set one up on the <Link to="/vendors">Vendors</Link> page first.</p>}
-    <fieldset className="m-0 border-0 p-0"><legend className="mb-1 text-[13px] font-medium text-fg">What they do on it</legend>
+    <fieldset className="m-0 border-0 p-0"><legend className="mb-1 text-[13px] font-medium text-fg">Role</legend>
       <div className="flex flex-wrap gap-2">{(['doer', 'checker', 'approver'] as const).map((r, i) => <label key={r} className="cursor-pointer flex-row items-center gap-2 rounded-md border border-line-strong bg-white px-3 py-2 font-medium has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
         <input type="radio" name="role" value={r} defaultChecked={i === 0} />{ROLE_TEXT[r]}</label>)}</div></fieldset>
-    <div><button disabled={act.busy}>Put on the task</button></div></form>;
+    <div><button disabled={act.busy}>Add to task</button></div></form>;
 }

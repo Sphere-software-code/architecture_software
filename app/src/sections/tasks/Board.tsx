@@ -5,7 +5,7 @@ import { Link, useLoaderData, useNavigate, useSearchParams, type LoaderFunctionA
 import { COLUMNS, DROP_STATUS, STATUS_TEXT, column } from '../../../../web/lib/tasks-status.ts';
 import { load, post } from '../../api.ts';
 import { NextButton, TaskPill, TodoBar } from '../../moves.tsx';
-import { ActResult, AddButton, Dialog, ErrorBox, Title, Toolbar, fmtDate, fmtTime, formAll, formValues, projectBase, useAddDialog, useCan, useProject, useAct } from '../../ui.tsx';
+import { ActResult, AddButton, Dialog, ErrorBox, Title, Toolbar, fmtDate, fmtTime, formAll, formValues, projectBase, useAddDialog, useCan, useProject, useAct, words } from '../../ui.tsx';
 import { TASKS_CSS } from './css.ts';
 import { useActHere } from './act.ts';
 import { TaskFields, type Lists } from './TaskFields.tsx';
@@ -53,7 +53,7 @@ export function Board() {
       <Toolbar left={<><span className="mr-2 inline-flex rounded-md border border-line-strong bg-white p-0.5 align-middle">{(['board', 'list'] as const).map((v) =>
         <Link key={v} to={href(v, unassignedOnly)} preventScrollReset
           className={`${view === v ? 'bg-fg text-white' : 'text-muted hover:bg-fill'} rounded px-2.5 py-1 text-[13px] font-semibold capitalize hover:no-underline`}>{v}</Link>)}</span>
-        {' '}<b className="text-fg">{tasks.length}</b> tasks · <b className="text-fg">{counts.ready}</b> ready to start · <b className="text-fg">{counts.waiting}</b> waiting
+        {' '}<b className="text-fg">{tasks.length}</b> {tasks.length === 1 ? 'task' : 'tasks'} · <b className="text-fg">{counts.ready}</b> ready to start · <b className="text-fg">{counts.waiting}</b> waiting
         {unassigned.length || unassignedOnly ? <>{' · '}<Link to={href(view, !unassignedOnly)} preventScrollReset
           className={`rounded px-2 py-0.5 text-[13px] font-semibold hover:no-underline ${unassignedOnly ? 'bg-fg text-white' : 'border border-line-strong text-fg hover:bg-fill'}`}
           aria-pressed={unassignedOnly}>{unassignedOnly ? `Unassigned (${unassigned.length}) ✕` : `Unassigned (${unassigned.length})`}</Link></> : null}</>}>{add}</Toolbar>
@@ -66,19 +66,21 @@ export function Board() {
         {s.description ? <div className="small muted">{s.description}</div> : null}
         {s.used ? <p className="small" style={{ margin: '8px 0 0' }}>Already added to this project.</p>
           : mayAdd ? <form style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); act.run(() => post(`${base}/tasks/from-template`, { set: s.code })); }}>
-            <button disabled={act.busy}>Add these {s.steps} steps with their order</button> <span className="small muted">numbers continue after any tasks already here</span>
-            {tasks.length ? <div className="small" style={{ marginTop: 6, color: 'var(--warn)' }}>This project already has {tasks.length} tasks: adding these may give it a second copy of steps it has.</div> : null}</form>
+            <button disabled={act.busy}>Add these {s.steps} steps with their prerequisites</button> <span className="small muted">Task numbers continue after any existing tasks.</span>
+            {tasks.length ? <div className="small" style={{ marginTop: 6, color: 'var(--warn)' }}>This project already has {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}. Adding these steps may create duplicates.</div> : null}</form>
           : null}</div>)}
     </details>
-    {alerts.length ? <><h2>Latest alerts</h2><table><tbody><tr><th>When</th><th>To</th><th>Alert</th></tr>
-      {alerts.map((a, i) => <tr key={i}><td className="small">{fmtTime(a.created_at)}</td><td>{a.full_name}</td><td>{a.title}<div className="small muted">{a.body}</div></td></tr>)}</tbody></table></> : null}
-    <details className="box small"><summary>How the order rules work</summary>
+    {alerts.length ? <details className="box"><summary>Recent notifications ({alerts.length})</summary><table><tbody><tr><th>When</th><th>To</th><th>Notification</th></tr>
+      {alerts.map((a, i) => <tr key={i}><td className="small">{fmtTime(a.created_at)}</td><td>{a.full_name}</td><td>{a.title}<div className="small muted">{a.body}</div></td></tr>)}</tbody></table></details> : null}
+    <details className="box small"><summary>How this works</summary>
       <ul style={{ margin: 0, paddingLeft: 18 }}>
-        <li>A task can't be confirmed, started or finished while a prerequisite is unfinished. Done, verified or cancelled counts as finished.</li>
-        <li>A finished task can't be reopened once something that waits on it has started: add a new task (say, a snag fix) instead.</li>
-        <li>Prerequisites can't go round in a circle, and a task already under way can't be given a new unfinished prerequisite.</li>
-        <li>When a task's last prerequisite finishes, its owner gets a "can start" alert (no owner: the project leads).</li>
-        <li>Owners and people on a task must be on the project team.</li></ul></details>
+        <li>A task can't be confirmed, started or completed until all its prerequisites are finished.</li>
+        <li>Done, Verified and Cancelled tasks count as finished.</li>
+        <li>Once a dependent task has started, its finished prerequisite can't be reopened. Add a new task instead, such as a snag fix.</li>
+        <li>Prerequisites can't form a loop.</li>
+        <li>A task that has already started can't get a new unfinished prerequisite.</li>
+        <li>When a task's last prerequisite is finished, its owner is notified that it can start. Without an owner, the project leads are notified.</li>
+        <li>Task owners and people on a task must be on the project team.</li></ul></details>
   </>;
 }
 
@@ -120,22 +122,22 @@ function BoardView({ tasks, base, act }: { tasks: BoardTask[]; base: string; act
       }}
       onDragEnd={() => { setDrag(null); setOver(null); }}>
       <b>#{t.task_no}</b> {t.name}
-      <div className="meta">{[t.trade, t.room, t.owner].filter(Boolean).join(' · ')}{t.status === 'verified' ? ' · verified' : ''}</div>
-      {t.waiting_nos ? <div className="wait">waits on {t.waiting_nos}</div> : null}
+      <div className="meta">{[t.trade, t.room, t.owner].filter(Boolean).join(' · ')}{t.status === 'verified' ? ' · Verified' : ''}</div>
+      {t.waiting_nos ? <div className="wait">Depends on {t.waiting_nos}</div> : null}
       {t.todos_total ? <div className="mt-2"><TodoBar done={t.todos_done} total={t.todos_total} /></div> : null}</Link>;
   };
 
   return <div className={drag?.waiting ? 'drag-waiting' : ''}>
     <p className="small muted" style={{ margin: '0 0 8px' }}>{can.moveTask(null)
-      ? 'Drag a card to another column to change its status, or click it to open the task.' : 'Drag your own tasks to another column to change their status; click any card to open it.'}</p>
+      ? 'Drag a card to another column to change its status, or click it to open the task.' : 'Drag your own tasks to another column to change their status. Click any card to open it.'}</p>
     <div className="board">{COLUMNS.map(([k, title]) => {
       const list = tasks.filter((t) => colOf(t) === k);
       return <div key={k} className={`col ${over === k ? 'over' : ''}`} data-started={['confirmed', 'in_progress', 'done'].includes(k) ? '' : undefined} {...drop(k)}>
-        <h3>{title} ({list.length})</h3><div className="refuse">still waiting: the database will refuse</div>
+        <h3>{title} ({list.length})</h3><div className="refuse">Can't move here until its prerequisites are finished</div>
         {list.map(card)}</div>;
     })}</div>
     <div className={`col cancel-zone ${over === 'cancelled' ? 'over' : ''}`} {...drop('cancelled')}>
-      <h3>Cancelled ({cancelled.length}) <span className="muted" style={{ fontWeight: 400 }}>drop a card here to cancel it; drag it back to Ready to restore it</span></h3>
+      <h3>Cancelled ({cancelled.length}) <span className="muted" style={{ fontWeight: 400 }}>Drop a card here to cancel it. Drag it back to Ready to start to restore it.</span></h3>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{cancelled.map(card)}</div></div>
   </div>;
 }
@@ -164,9 +166,9 @@ function AddTask({ tasks, form, base }: { tasks: BoardTask[]; form: Lists; base:
   }}>
     {act.error ? <div style={{ gridColumn: '1/-1' }}><ErrorBox msg={act.error} /></div> : null}
     <TaskFields lists={form} f={{}} full={false} />
-    {tasks.length ? <div style={{ gridColumn: '1/-1' }}><span className="small">Waits on <span className="muted">(tick the tasks that must finish first)</span></span>
+    {tasks.length ? <div style={{ gridColumn: '1/-1' }}><span className="small">Depends on <span className="muted">(select the tasks that must be finished first)</span></span>
       <div className="prereq-pick">{sorted.map((t) => <label key={t.task_no}>
-        <input type="checkbox" name="waits_on" value={t.task_no} /> #{t.task_no} {t.name} <span className="muted">({STATUS_TEXT[t.status]})</span></label>)}</div></div> : null}
+        <input type="checkbox" name="waits_on" value={t.task_no} /> #{t.task_no} {t.name} <span className="muted">({words(STATUS_TEXT[t.status])})</span></label>)}</div></div> : null}
     <div><button disabled={act.busy}>{act.busy ? 'Adding…' : 'Add task'}</button></div>
   </form>;
 }

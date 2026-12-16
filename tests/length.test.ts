@@ -28,7 +28,7 @@ test('metric and bare millimetres', () => {
 test('unclear input is refused with a reason', () => {
   assert.match(mm('14') as string, /no unit/);
   assert.match(mm(`14'13"`) as string, /under 12/);
-  assert.match(mm('about 4m') as string, /not a length/);
+  assert.match(mm('about 4m') as string, /could not be read as a length/);
   assert.match(mm('') as string, /empty/);
 });
 

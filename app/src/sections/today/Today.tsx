@@ -36,6 +36,15 @@ type Act = ReturnType<typeof useActHere>;
 const base = (code: string) => `/projects/${encodeURIComponent(code)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const SEV_TONE: Record<string, string> = { critical: 'tone-late', high: 'tone-late', medium: 'tone-wait', low: 'tone-plain' };
+/** The footer's line on what each role has access to, addressed to the reader (display only; web/shared.ts ACCESS[role].sees
+ * says the same about "they" and is the fallback for a role not listed here). */
+const ACCESS_TEXT: Record<string, string> = {
+  principal: 'You have access to every project and section, all tasks, the people list and the vendor list.',
+  project_lead: 'You have full access to the projects you are on, including the team, stages, site records, tasks, vendors and drawings. You add and assign their tasks.',
+  designer: 'You have access to the projects you are on. You add and revise drawings, record site visits and move your own tasks.',
+  site_supervisor: 'You have access to the projects you are on. You record site visits, rooms, measurements and problems, move your own tasks and see the drawings issued for site.',
+  accounts: 'You can view every project. You manage the vendor list, assign vendors to tasks and move your own tasks.',
+};
 
 /** A white sheet of rows, or a quiet line when there is nothing. */
 const Rows = ({ items, empty }: { items: ReactNode[]; empty: string }) => (items.length
@@ -79,7 +88,7 @@ export function Today() {
             empty="No notifications. You are notified when a task is assigned to you or one of your tasks is ready to start." /></section>
       </div>
     </div>
-    <p className="mt-10 border-t border-line pt-4 text-[13px] text-muted">{a.sees} <a href="/signin" className="text-muted">Switch person</a></p>
+    <p className="mt-10 border-t border-line pt-4 text-[13px] text-muted">{ACCESS_TEXT[me.role] ?? a.sees} <a href="/signin" className="text-muted">Switch profile</a></p>
   </>;
 }
 
@@ -100,13 +109,13 @@ function MyTasks({ d, act }: { d: Data; act: Act }) {
       const open = t.todos_total - t.todos_done;
       const why = !t.i_own ? `Only ${t.owner ?? 'the project lead'} can complete this task. Tick your to-dos instead.`
         : open > 0 ? `${open} to-do${open > 1 ? 's' : ''} remaining. The task completes when the last one is ticked.`
-        : t.waiting_on ? `Waiting on ${t.waiting_on}` : undefined;
+        : t.waiting_on ? `Depends on ${t.waiting_on}` : undefined;
       return <li key={t.task_id}><div className="flex items-start gap-3"><TickBox label={`#${t.task_no} ${t.name}`} disabled={why} onTick={() => move(t, 'done')} />
         <div className="min-w-0 flex-1"><Link to={url} className="font-semibold text-fg no-underline hover:underline">#{t.task_no} {t.name}</Link>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><TaskPill t={t} /><TodoBar done={t.todos_done} total={t.todos_total} /><Link to={base(t.code)} className="text-muted">{t.project}</Link>
             {!t.i_own ? <span className="text-muted">· {t.owner ? `Owner: ${t.owner}` : 'Unassigned'}</span> : null}{t.planned_end && !daysLate(t) ? <span className="text-muted">Due {fmtDate(t.planned_end)}</span> : null}</div>
           {mine.length ? <ul className="todos compact">{mine.map((x) => <li key={x.id}>
-            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Tick it off" />
+            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Mark as done" />
             {x.need ? <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div><TodoDataButtons x={x} url={url} act={act} /></div>
               : <div className="todo-text min-w-0 flex-1">{x.text}</div>}</li>)}</ul> : null}</div>
         {t.i_own && !t.todos_total && ['planned', 'confirmed'].includes(t.status) && !t.waiting_on ? <NextButton base={base(t.code)} t={t} act={act} /> : null}</div></li>;
@@ -137,7 +146,7 @@ function GiveOut({ g, act }: { g: NonNullable<Data['giveOut']>; act: Act }) {
       <div className="divide-y divide-line border-t border-line">
         {p.rows.map((t) => <div key={t.task_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2.5 pr-4 pl-11">
           <div className="min-w-0"><Link to={`${base(p.code)}/tasks/${t.task_no}`} className="font-medium text-fg no-underline hover:underline">#{t.task_no} {t.name}</Link>
-            <div className="text-[13px] text-muted">{t.ready_to_start ? 'Ready to start' : t.waiting_on ? `Waiting on ${t.waiting_on}` : words(t.status).replace(/^./, (c) => c.toUpperCase())}</div></div>
+            <div className="text-[13px] text-muted">{t.ready_to_start ? 'Ready to start' : t.waiting_on ? `Depends on ${t.waiting_on}` : words(t.status)}</div></div>
           {p.team.length ? <form className="m-0 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const f = formValues(e.currentTarget); act.run(() => post(`${base(p.code)}/tasks/${t.task_no}/owner`, f)); }}>
             <select name="person_id" required aria-label={`Assign #${t.task_no} to`} style={{ minWidth: '13rem' }}>
               <option value="">Assign to…</option>{p.team.map((m) => <option key={m.id} value={m.id}>{m.full_name} · {words(m.project_role)}</option>)}</select>
@@ -158,7 +167,7 @@ function RoleBlock({ role, act }: { role: NonNullable<Data['role']>; act: Act })
       empty="No tasks are ready to start. Every open task is either in progress or waiting on another task." /></>;
   if (role.kind === 'problems') return <><Label text="Open problems" n={role.rows.length} />
     <Rows items={role.rows.map((o) => <Link key={o.id} to={`${base(o.code)}/problems`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
-      <span className={`pill ${SEV_TONE[o.severity] ?? 'tone-plain'}`}>{o.severity}</span><span className="min-w-0 flex-1"><span className="font-medium">{o.description}</span>
+      <span className={`pill ${SEV_TONE[o.severity] ?? 'tone-plain'}`}>{words(o.severity)}</span><span className="min-w-0 flex-1"><span className="font-medium">{o.description}</span>
         <span className="mt-0.5 block text-[13px] text-muted">{[o.room, o.project].filter(Boolean).join(' · ')}</span></span><Icon name="chevron" size={18} className="mt-0.5 text-muted" /></Link>)}
       empty="No open problems on your projects." /></>;
   if (role.kind === 'drawings') return <><Label text="Drawings awaiting issue" n={role.rows.length} />

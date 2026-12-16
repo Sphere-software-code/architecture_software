@@ -10,7 +10,9 @@ export const RevStyles = () => <style>{`.rv{display:inline-flex;align-items:cent
 .rv.issued_for_construction{background:var(--ok);color:#fff}.rv.superseded{text-decoration:line-through}
 .behind{color:var(--warn);font-weight:600}`}</style>;
 
-export const RevPill = ({ status }: { status: string }) => <span className={`rv ${status}`}>{STATUS_TEXT[status] ?? words(status)}</span>;
+/** Display text for a revision status; GFC reads as one label here, not "GFC: on site". */
+const REV_TEXT: Record<string, string> = { ...STATUS_TEXT, issued_for_construction: 'GFC (on site)' };
+export const RevPill = ({ status }: { status: string }) => <span className={`rv ${status}`}>{words(REV_TEXT[status] ?? status)}</span>;
 
 /** Drawings and Files share the Drawings tab: a two-link switch under the title. */
 export const DrawingsSwitch = ({ base, on, nFiles }: { base: string; on: 'drawings' | 'files'; nFiles?: number }) => <nav className="subnav">
@@ -19,10 +21,10 @@ export const DrawingsSwitch = ({ base, on, nFiles }: { base: string; on: 'drawin
 
 /** A file's preview state as a pill. */
 const STATUS: Record<string, [string, string]> = {
-  none: ['not started', 'tone-muted'], pending: ['preparing preview', 'tone-wait'], ready: ['preview ready', 'tone-ok'],
-  failed: ['preview failed', 'tone-late'], not_supported: ['no preview for this type', 'tone-muted'],
+  none: ['Not started', 'tone-muted'], pending: ['Preparing preview', 'tone-wait'], ready: ['Preview ready', 'tone-ok'],
+  failed: ['Preview failed', 'tone-late'], not_supported: ['No preview for this type', 'tone-muted'],
 };
-export const FileStatusPill = ({ status }: { status: string }) => <span className={`pill ${STATUS[status]?.[1] ?? ''}`}>{STATUS[status]?.[0] ?? status}</span>;
+export const FileStatusPill = ({ status }: { status: string }) => <span className={`pill ${STATUS[status]?.[1] ?? ''}`}>{STATUS[status]?.[0] ?? words(status)}</span>;
 
 /** What a file input accepts on the drawing forms. */
 export const DRAWING_ACCEPT = '.dwg,.dxf,.pdf,.ifc,.png,.jpg,.jpeg';

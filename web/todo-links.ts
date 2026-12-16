@@ -39,7 +39,7 @@ export async function linkTodo(db: pg.Pool | pg.PoolClient, taskId: number | str
   data: { site_visit_id?: string | number | null; drawing_revision_id?: string | number | null }): Promise<string | null> {
   const visit = data.site_visit_id ? Number(data.site_visit_id) : null;
   const revision = data.drawing_revision_id ? Number(data.drawing_revision_id) : null;
-  if (!visit === !revision) throw new Error('Pick the visit or the drawing revision that did this to-do.');
+  if (!visit === !revision) throw new Error('Select the site visit or drawing revision that completed this to-do.');
   const r = await db.query(`UPDATE task_todo SET done_at = now(), site_visit_id = $3, drawing_revision_id = $4
       WHERE id = $1 AND task_id = $2 AND done_at IS NULL AND needs IS NOT NULL
       RETURNING todo_data_label(site_visit_id, drawing_revision_id) AS label`, [todoId, taskId, visit, revision]);

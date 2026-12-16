@@ -49,7 +49,7 @@ ${PWA_HEAD}</head>
 <aside class="sticky top-0 z-40 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:h-dvh lg:w-[252px] lg:shrink-0 lg:flex-col lg:items-stretch lg:gap-0 lg:border-r lg:border-b-0 lg:p-0">
 <a href="/today" class="flex min-w-0 shrink-0 items-center gap-3 text-fg no-underline lg:px-5 lg:pt-[18px] lg:pb-4">
 <span aria-hidden="true" class="display grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-[13px] text-on-accent">AS</span>
-<span class="hidden min-w-0 flex-col items-start gap-1 lg:flex"><span class="display text-[17px]">Architecture software</span><span class="tag">Studio only</span></span></a>
+<span class="hidden min-w-0 flex-col items-start gap-1 lg:flex"><span class="display text-[17px]">Architecture software</span><span class="tag">Internal</span></span></a>
 <nav aria-label="Menu" class="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] lg:flex-none lg:flex-col lg:px-3 lg:pb-3">
 ${nav.map(([href, label, key]) => {
     const on = key === active;
@@ -204,27 +204,27 @@ const LENGTH_LIMITS: Record<string, string> = {
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   task_todo_site_visit_fk: 'A to-do was ticked off with this visit, so it stays. Untick that to-do on its task first.',
   task_todo_drawing_revision_fk: 'A to-do was ticked off with this revision, so it stays. Untick that to-do on its task first.',
-  project_code_key: 'A project with that code already exists. Pick another code.',
+  project_code_key: 'A project with that code already exists. Choose another code.',
   project_check: 'The target handover date is before the start date.',
   project_carpet_area_sqft_check: 'Carpet area must be more than 0.',
   project_budget_amount_check: 'Budget cannot be negative.',
-  project_code_check: 'Code cannot be blank.',
+  project_code_check: 'Project code cannot be blank.',
   project_name_check: 'Project name cannot be blank.',
   client_name_check: 'Client name cannot be blank.',
-  person_email_uq: 'Someone else already has that email.',
+  person_email_uq: 'Another person already has that email address.',
   person_full_name_check: 'Name cannot be blank.',
-  project_member_pkey: 'They are already on this team.',
-  project_member_check: 'The left date is before the date they joined.',
-  site_visit_purpose_check: 'Pick a purpose from the list.',
+  project_member_pkey: 'This person is already on the team.',
+  project_member_check: 'The leaving date is before the joining date.',
+  site_visit_purpose_check: 'Select a purpose from the list.',
   task_check: 'The planned end is before the planned start.',
   task_check1: 'The actual end is before the actual start.',
   task_name_check: 'The task needs a name.',
-  task_project_id_owner_person_id_fkey: 'The owner must be on the project team (add them on the Team page first).',
+  task_project_id_owner_person_id_fkey: 'The owner must be on the project team. Add them on the Team page first.',
   task_dependency_check: 'A task cannot be its own prerequisite.',
   task_dependency_pkey: 'That is already a prerequisite of this task.',
-  task_participant_project_id_person_id_fkey: 'Only people on the project team can be put on a task.',
+  task_participant_project_id_person_id_fkey: 'Only people on the project team can be added to a task.',
   project_stage_check: 'A planned end is before its planned start.',
-  message_body_length: 'A message can be at most 4,000 characters: split it in two.',
+  message_body_length: 'A message can be at most 4,000 characters. Split it into two messages.',
   space_name_is_a_room: 'A room needs a real room name, such as Kitchen or Bathroom 2. For something that covers the whole project, leave the room empty.',
   project_stage_check1: 'An actual end is before its actual start.',
 };
@@ -232,14 +232,14 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 export function dbMessage(e: unknown): string {
   const err = e as { code?: string; message?: string; constraint?: string; detail?: string };
   if (err.constraint && CONSTRAINT_MESSAGES[err.constraint]) return CONSTRAINT_MESSAGES[err.constraint];
-  // Length limits (migration 005): "task_name_length" -> "The name is too long: keep it under 200 characters."
+  // Length limits (migration 005): "task_name_length" -> "The name is too long. Keep it under 200 characters."
   const long = err.constraint ? /_(name|full_name|code|description|title|number|action|where)_length$/.exec(err.constraint) : null;
   if (long) {
     const what = { name: 'name', full_name: 'name', code: 'code', description: 'description', title: 'title', number: 'number', action: 'action needed', where: '"where exactly"' }[long[1]]!;
     const max = LENGTH_LIMITS[err.constraint!];
-    return `The ${what} is too long${max ? `: keep it under ${max} characters` : ''}.`;
+    return `The ${what} is too long.${max ? ` Keep it under ${max} characters.` : ''}`;
   }
-  if (err.constraint === 'task_todo_text_check' || err.constraint === 'task_template_todo_text_check') return 'A to-do needs some words, and at most 300 characters.';
+  if (err.constraint === 'task_todo_text_check' || err.constraint === 'task_template_todo_text_check') return 'A to-do needs text, up to 300 characters.';
   // Messages raised by the database's own rules (order of work, vendor trades) are written for people.
   const hint = (e as { hint?: string }).hint;
   if (err.code === '23514' && !err.constraint && err.message) {
@@ -250,10 +250,10 @@ export function dbMessage(e: unknown): string {
   if (err.code === '23514' && err.constraint) return `A value is not allowed (${err.constraint}).`;
   if (err.code === '23502') {
     const col = (e as { column?: string }).column ?? 'a required field';
-    return col === 'name' || col === 'full_name' ? 'A name is needed.' : `Fill in ${col.replaceAll('_', ' ')}.`;
+    return col === 'name' || col === 'full_name' ? 'A name is required.' : `Fill in the ${col.replaceAll('_', ' ')}.`;
   }
-  if (err.code === '22007' || err.code === '22008') return 'A date is not valid.';
-  if (err.code === '22P02') return 'A number is not valid.';
+  if (err.code === '22007' || err.code === '22008') return 'One of the dates is not valid.';
+  if (err.code === '22P02') return 'One of the numbers is not valid.';
   return err.message ?? String(e);
 }
 

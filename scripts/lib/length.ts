@@ -36,7 +36,7 @@ export function parseLength(raw: string | null | undefined): LengthResult {
     if (Number(s) < 100) return { error: `"${raw}" has no unit: write 14' for feet, 6" for inches or 4420 for mm` };
     return finish(Number(s), raw);
   }
-  return { error: `"${raw}" is not a length I can read (try 14'6", 4420mm or 4.42m)` };
+  return { error: `"${raw}" could not be read as a length. Try 14'6", 4420mm or 4.42m` };
 }
 
 function finish(mm: number, raw: string): LengthResult {

@@ -40,7 +40,7 @@ export function TodoTick({ x, ownerId, url, act, locked = false, tickTitle = 'Ti
   const can = useCan();
   const mayTick = !locked && can.tickTodo(x.person_id, ownerId);
   return <TickBox label={x.text} done={!!x.done_at} title={x.done_at ? 'Untick' : tickTitle}
-    disabled={byData(x) ? `Ticks itself when ${x.need!.what} is saved` : mayTick ? undefined : 'Only the person it is for, or the project lead, can tick this'}
+    disabled={byData(x) ? `Ticked automatically when ${x.need!.what} is saved` : mayTick ? undefined : 'Only the assigned person or a project lead can tick this'}
     onTick={() => { if (!act.busy) act.run(() => post(`${url}/todos/${x.id}/${x.done_at ? 'untick' : 'tick'}`)); }} />;
 }
 
@@ -55,7 +55,7 @@ export function TodoDataButtons({ x, url, act }: { x: Todo; url: string; act: Ac
     <Link className="btn light min-h-8 px-3 text-[13px]" to={`${url.replace(/\/tasks\/\d+$/, '')}/${x.need!.path}`}>{x.need!.button}</Link>
     {found ? <button type="button" className="text px-1 text-[13px]" disabled={act.busy}
       onClick={() => act.run(() => post(`${url}/todos/${x.id}/link`, found.site_visit_id ? { site_visit_id: found.site_visit_id } : { drawing_revision_id: found.drawing_revision_id }))}>
-      or tick it with {found.label}</button> : null}
+      Or tick it with {found.label}</button> : null}
   </div>;
 }
 
@@ -67,9 +67,9 @@ export function TodoRow({ x, owner, ownerId, url, act, locked, manage }: {
   return <li className={x.done_at ? 'done' : ''}>
     <TodoTick x={x} ownerId={ownerId} url={url} act={act} locked={locked} />
     <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div>
-      <div className="text-[12.5px] text-muted">for {x.who ?? (owner ? `${owner} (task owner)` : 'the task owner')}
-        {x.done_at ? ` · ticked${x.ticked_by ? ` by ${x.ticked_by}` : ''} ${fmtTime(x.done_at)}${x.data_label ? ` with ${x.data_label}` : ''}`
-          : byData(x) ? ` · ticks itself when ${x.need!.what} is saved` : ''}</div>
+      <div className="text-[12.5px] text-muted">Assigned to {x.who ?? (owner ? `${owner} (task owner)` : 'the task owner')}
+        {x.done_at ? ` · Completed${x.ticked_by ? ` by ${x.ticked_by},` : ''} ${fmtTime(x.done_at)}${x.data_label ? `, with ${x.data_label}` : ''}`
+          : byData(x) ? ` · Ticked automatically when ${x.need!.what} is saved` : ''}</div>
       {!locked && can.tickTodo(x.person_id, ownerId) ? <TodoDataButtons x={x} url={url} act={act} /> : null}</div>
     {manage ? <form className="m-0" onSubmit={(e) => { e.preventDefault(); act.run(() => post(`${url}/todos/${x.id}/remove`)); }}>
       <button className="text px-2 text-[13px] text-muted" title="Remove this to-do">Remove</button></form> : null}

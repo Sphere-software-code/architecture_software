@@ -2,11 +2,11 @@
 
 /** Where a project stands with its client, in the order it usually moves. Same values as project.status in the database. */
 export const PROJECT_STATUSES: [string, string, string, string][] = [
-  ['enquiry', 'Enquiry', 'asked about work, not signed yet', 'tone-wait'],
-  ['active', 'Client', 'signed: work is under way', 'tone-ok'],
-  ['on_hold', 'On hold', 'paused for now', 'tone-plain'],
-  ['completed', 'Completed', 'handed over', 'tone-info'],
-  ['cancelled', 'Cancelled', 'did not go ahead', 'tone-late'],
+  ['enquiry', 'Enquiry', 'Not yet signed', 'tone-wait'],
+  ['active', 'Client', 'Active project', 'tone-ok'],
+  ['on_hold', 'On hold', 'Temporarily paused', 'tone-plain'],
+  ['completed', 'Completed', 'Handed over', 'tone-info'],
+  ['cancelled', 'Cancelled', 'Did not proceed', 'tone-late'],
 ];
 export const projectStatusText = (status: string) => PROJECT_STATUSES.find(([k]) => k === status)?.[1] ?? status.replaceAll('_', ' ');
 
@@ -63,7 +63,7 @@ export const ACCESS: Record<string, Access> = {
     team: 'edit', stages: 'edit', site: 'edit', drawings: 'edit', vendors: 'edit', tasks: 'all',
   },
   designer: {
-    label: 'Designer', short: 'Their projects: drawings and design',
+    label: 'Designer', short: 'Their projects, drawings and design',
     sees: 'The projects they are on. They add and revise drawings, record site visits, and move their own tasks.',
     allProjects: false, createProject: false, money: false, editProject: false, people: 'none', vendorList: 'view',
     tabs: ['', 'tasks', 'drawings', 'visits', 'rooms', 'problems', 'stages', 'team'],

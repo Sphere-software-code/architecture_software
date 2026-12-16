@@ -2,7 +2,7 @@
 import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { formatFtIn } from '../../../../scripts/lib/length.ts';
 import { load, post } from '../../api.ts';
-import { ActResult, Choice, Field, TextArea, Title, fmtDate, formValues, projectBase, useAct, useCan, useProject, words } from '../../ui.tsx';
+import { ActResult, Choice, Field, TextArea, Title, Toolbar, fmtDate, formValues, projectBase, useAct, useCan, useProject, words } from '../../ui.tsx';
 import { ExcelExample, FormExample, PasteExample, type Examples } from './intake.tsx';
 
 const baseOf = (code: string | undefined) => projectBase({ code: code ?? '' });
@@ -27,16 +27,16 @@ const SevCss = () => <style>{SEV_CSS}</style>;
 
 function MeasurementTable({ ms, withRoom }: { ms: Measurement[]; withRoom: boolean }) {
   const base = projectBase(useProject());
-  if (!ms.length) return <p className="muted">None yet.</p>;
-  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Element</th><th>Dimension</th><th>mm</th><th>ft-in</th><th>Typed</th><th>With</th><th>Visit</th><th>Notes</th></tr>
+  if (!ms.length) return <p className="muted">No measurements recorded yet.</p>;
+  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Element</th><th>Dimension</th><th>mm</th><th>ft-in</th><th>Entered as</th><th>Method</th><th>Visit</th><th>Notes</th></tr>
     {ms.map((m) => <tr key={m.id}>{withRoom ? <td>{m.room ?? ''}</td> : null}<td>{words(m.element_type)} {m.element_label ?? ''}</td><td>{words(m.dimension)}</td>
-      <td>{m.value_mm}</td><td>{formatFtIn(m.value_mm)}</td><td>{m.raw_text}</td><td>{m.source}</td>
-      <td><Link to={`${base}/visits/${m.site_visit_id}`}>{fmtDate(m.visit_date)}</Link></td><td className="small">{m.notes ?? ''}</td></tr>)}</tbody></table>;
+      <td>{m.value_mm}</td><td>{formatFtIn(m.value_mm)}</td><td>{m.raw_text}</td><td>{words(m.source)}</td>
+      <td className="whitespace-nowrap"><Link to={`${base}/visits/${m.site_visit_id}`}>{fmtDate(m.visit_date)}</Link></td><td className="small">{m.notes ?? ''}</td></tr>)}</tbody></table>;
 }
 
 const PROBLEM_TONE: Record<string, string> = { open: 'tone-late', in_progress: 'tone-info', resolved: 'tone-ok', wont_fix: 'tone-plain' };
 const PROBLEM_MOVES: Record<string, [string, string][]> = {
-  open: [['in_progress', 'Being fixed'], ['resolved', 'Resolved']], in_progress: [['resolved', 'Resolved']],
+  open: [['in_progress', 'Mark in progress'], ['resolved', 'Resolve']], in_progress: [['resolved', 'Resolve']],
   resolved: [['open', 'Reopen']], wont_fix: [['open', 'Reopen']],
 };
 
@@ -50,19 +50,19 @@ function FixedBy({ o, tasks, can, act }: { o: Problem; tasks: FixTask[]; can: bo
   return <div className="flex flex-col gap-1">
     <select className="max-w-[230px] min-h-8 text-[12.5px]" aria-label={`Task that fixes: ${o.description}`} value={o.task?.no ?? ''} disabled={act.busy}
       onChange={(e) => { act.run(() => post(`${base}/problems/${o.id}/task`, { task_no: e.target.value })); }}>
-      <option value="">Not on a task</option>
+      <option value="">No task</option>
       {list.map((t) => <option key={t.task_no} value={t.task_no}>#{t.task_no} {t.name}</option>)}
     </select>{link}</div>;
 }
 
-function ProblemTable({ obs, withRoom, statuses, tasks, act }: { obs: Problem[]; withRoom: boolean; statuses: string[]; tasks: FixTask[]; act: ReturnType<typeof useAct> }) {
+function ProblemTable({ obs, withRoom, statuses, tasks, act, empty }: { obs: Problem[]; withRoom: boolean; statuses: string[]; tasks: FixTask[]; act: ReturnType<typeof useAct>; empty: string }) {
   const base = projectBase(useProject());
   const can = useCan().edit('problems');
-  if (!obs.length) return <p className="muted">None.</p>;
-  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Severity</th><th>Category</th><th>What</th><th>Where</th><th>Action</th><th>Found</th><th>Fixed by</th><th>Status</th></tr>
-    {obs.map((o) => <tr key={o.id}>{withRoom ? <td>{o.room ?? '—'}</td> : null}<td><span className={`sev ${o.severity}`}>{o.severity}</span></td><td>{words(o.category)}</td>
+  if (!obs.length) return <p className="muted">{empty}</p>;
+  return <table><tbody><tr>{withRoom ? <th>Room</th> : null}<th>Severity</th><th>Category</th><th>Description</th><th>Location</th><th>Action</th><th>Found</th><th>Fixed by</th><th>Status</th></tr>
+    {obs.map((o) => <tr key={o.id}>{withRoom ? <td>{o.room ?? '—'}</td> : null}<td><span className={`sev ${o.severity}`}>{words(o.severity)}</span></td><td>{words(o.category)}</td>
       <td>{o.description}</td><td>{o.location_detail ?? ''}</td><td>{o.action_needed ?? ''}</td>
-      <td><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td>
+      <td className="whitespace-nowrap"><Link to={`${base}/visits/${o.site_visit_id}`}>{fmtDate(o.visit_date)}</Link></td>
       <td><FixedBy o={o} tasks={tasks} can={can} act={act} /></td>
       <td><div className="flex flex-wrap items-center gap-1.5"><span className={`pill ${PROBLEM_TONE[o.status] ?? 'tone-plain'}`}>{words(o.status)}</span>
         {can ? (PROBLEM_MOVES[o.status] ?? []).filter(([to]) => statuses.includes(to)).map(([to, text]) => <form key={to} className="m-0 inline"
@@ -84,24 +84,24 @@ export function Rooms() {
   const p = useProject();
   const base = projectBase(p);
   const go = useCan().edit('visits')
-    ? lastVisit ? <><Link className="btn" to={`${base}/visits/${lastVisit.id}`}>Add rooms on the visit of {fmtDate(lastVisit.visit_date)}</Link> <Link className="btn light" to={`${base}/visits#add`}>New site visit</Link></>
+    ? lastVisit ? <><Link className="btn" to={`${base}/visits/${lastVisit.id}`}>Add rooms to the {fmtDate(lastVisit.visit_date)} visit</Link> <Link className="btn light" to={`${base}/visits#add`}>New site visit</Link></>
       : <Link className="btn" to={`${base}/visits#add`}>Add a site visit first</Link>
     : null;
   return <>
     <Title>{`Rooms ${p.code}`}</Title>
     <h1>Rooms</h1>
-    <p className="muted">Rooms are added on a <Link to={`${base}/visits`}>site visit</Link>, where they are measured. Sizes are kept in mm; area is length × width.</p>
+    <p className="muted">Rooms are added and measured on a <Link to={`${base}/visits`}>site visit</Link>. Sizes are in mm, and area is length × width.</p>
     {rows.length ? <table><tbody><tr><th>Room</th><th>Type</th><th>Floor</th><th>Length</th><th>Width</th><th>Height</th><th>Area (sq ft)</th><th>Measurements</th><th>Open problems</th></tr>
       {rows.map((r) => <tr key={r.id}><td><Link to={`${base}/rooms/${r.id}`}>{r.name}</Link></td><td>{words(r.space_type)}</td><td>{r.floor_label ?? ''}</td>
         <td>{size(r.length_mm)}</td><td>{size(r.width_mm)}</td><td>{size(r.height_mm)}</td><td>{r.area_sqft ? r.area_sqft : ''}</td>
         <td>{r.measurements}</td><td>{r.open_problems}</td></tr>)}
-      <tr><td colSpan={6}><b>Total</b> <span className="small muted">(rooms with length and width)</span></td><td><b>{total}</b></td><td colSpan={2}></td></tr></tbody></table>
+      <tr><td colSpan={6}><b>Total area</b> <span className="small muted">(rooms with both length and width)</span></td><td><b>{total}</b></td><td colSpan={2}></td></tr></tbody></table>
       : <p className="muted">No rooms yet.</p>}
-    <h2 className="mt-8">How to add rooms and sizes</h2>
-    <p className="text-muted">Rooms, sizes and problems are added on a site visit, in any of these ways. Each example shows what you type and what it is saved as.</p>
+    <h2 className="mt-8">How to add rooms and measurements</h2>
+    <p className="text-muted">Rooms, measurements and problems are recorded on a site visit in one of three ways. Each example shows the input and the saved result.</p>
     <div className="mb-4 flex flex-wrap gap-2">{go}</div>
     <PasteExample ex={examples} /><ExcelExample ex={examples} />
-    <div className="example"><div className="example-head">One at a time <span className="tag">example, not saved</span></div>
+    <div className="example"><div className="example-head">One at a time <span className="tag">Example (not saved)</span></div>
       <div className="flex flex-col gap-3"><div><b>Add a room</b><FormExample kind="room" /></div><div><b>Add a measurement</b><FormExample kind="measurement" /></div><div><b>Add a problem</b><FormExample kind="problem" /></div></div></div>
   </>;
 }
@@ -134,8 +134,8 @@ export function Room() {
           <Field name="name" label="Name" value={r.name} required /><Choice name="space_type" label="Type" options={spaceTypes} value={r.space_type ?? ''} blank="" /><Field name="floor_label" label="Floor" value={r.floor_label ?? ''} />
           <Field name="length" label="Length" value={mm(r.length_mm)} placeholder="mm, or 14'6" /><Field name="width" label="Width" value={mm(r.width_mm)} /><Field name="height" label="Height" value={mm(r.height_mm)} /><TextArea name="notes" label="Notes" value={r.notes ?? ''} />
           <div><button disabled={act.busy}>Save</button></div></form>
-        <p className="small muted">Changing a size here corrects the room's size; the measurements taken on site below stay as recorded.</p></details> : null}</div>
-    <h2>Problems ({obs.length})</h2><ProblemTable obs={obs} withRoom={false} statuses={statuses} tasks={tasks} act={act} />
+        <p className="small muted">Changing a size here corrects the room's size. The site measurements below stay as recorded.</p></details> : null}</div>
+    <h2>Problems ({obs.length})</h2><ProblemTable obs={obs} withRoom={false} statuses={statuses} tasks={tasks} act={act} empty="No problems recorded in this room." />
     <h2>Measurements ({ms.length})</h2><MeasurementTable ms={ms} withRoom={false} />
   </>;
 }
@@ -151,7 +151,7 @@ export function Measurements() {
   return <>
     <Title>{`Measurements ${p.code}`}</Title>
     <h1>Measurements</h1>
-    <p className="muted">Every size taken on site, with the text as it was typed. Add them on a <Link to={`${projectBase(p)}/visits`}>site visit</Link>.</p>
+    <p className="muted">All measurements taken on site, with the original entry. Add measurements from a <Link to={`${projectBase(p)}/visits`}>site visit</Link>.</p>
     <MeasurementTable ms={measurements} withRoom />
   </>;
 }
@@ -167,11 +167,12 @@ export function Problems() {
   const act = useAct();
   return <>
     <Title>{`Problems ${p.code}`}</Title>
-    <h1>Problems found</h1>
+    <h1>Problems</h1>
     <ActResult act={act} />
-    <p className="muted">{all ? <>All problems. <Link to={`${base}/problems`}>Show only open ones</Link></> : <>Open and in-progress problems, worst first. <Link to={`${base}/problems?all=1`}>Show resolved ones too</Link></>}</p>
-    <p className="small muted">Link a problem to the task that fixes it: that task can't be completed while the problem is open. Problems found on a snag visit are linked to the snag task automatically.</p>
-    <ProblemTable obs={problems} withRoom statuses={statuses} tasks={tasks} act={act} />
+    <Toolbar left={all ? 'All problems, open ones first.' : 'Open and in-progress problems, most severe first.'}>
+      {all ? <Link to={`${base}/problems`}>Show open only</Link> : <Link to={`${base}/problems?all=1`}>Show resolved</Link>}</Toolbar>
+    <p className="small muted">Link each problem to the task that fixes it. That task cannot be completed while the problem is open. Problems found on a snag visit are linked to the snag task automatically.</p>
+    <ProblemTable obs={problems} withRoom statuses={statuses} tasks={tasks} act={act} empty={all ? 'No problems recorded yet.' : 'No open problems.'} />
     <SevCss />
   </>;
 }

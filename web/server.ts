@@ -119,9 +119,9 @@ app.onError((err, c) => {
   // A number too big for its column, or not a number at all, in an address: that page can't exist.
   const code = (err as { code?: string }).code;
   const api = c.req.path.startsWith('/api/');
-  if (code === '22003' || code === '22P02') return api ? c.json({ error: 'There is no such record.' }, 404) : c.text('Not found: there is no such record.', 404);
+  if (code === '22003' || code === '22P02') return api ? c.json({ error: "This record doesn't exist." }, 404) : c.text("Not found. This record doesn't exist.", 404);
   console.error(err);
-  return api ? c.json({ error: `Something went wrong: ${err.message}` }, 500) : c.text(`Something went wrong: ${err.message}`, 500);
+  return api ? c.json({ error: `Something went wrong. ${err.message}` }, 500) : c.text(`Something went wrong. ${err.message}`, 500);
 });
 
 serve({ fetch: app.fetch, port, hostname: '127.0.0.1' }, () => {

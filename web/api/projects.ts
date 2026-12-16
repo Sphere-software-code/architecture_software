@@ -13,7 +13,7 @@ import { fail, formOf, vocabOf, withProject, type Form, type Row } from './lib.t
 export async function saveProject(pool: pg.Pool, f: Form, id: number | null): Promise<string> {
   const code = str(f, 'code');
   const name = str(f, 'name');
-  if (!code || !name) throw new Error('Code and project name are required.');
+  if (!code || !name) throw new Error('Project code and name are required.');
   const c = await pool.connect();
   try {
     await c.query('BEGIN');
@@ -99,7 +99,7 @@ export function projectsApi(api: Hono, { pool }: ApiDeps): void {
   // The status menu in the header (owner and project leads: session.ts treats edit/... as the project's details).
   api.post('/projects/:code/edit/status', withProject(pool, async (c, p) => {
     const status = String((await formOf(c)).status ?? '');
-    if (!PROJECT_STATUSES.some(([k]) => k === status)) return fail(c, 'That is not a status a project can have.');
+    if (!PROJECT_STATUSES.some(([k]) => k === status)) return fail(c, 'That is not a valid project status.');
     try {
       if (status !== p.status) await pool.query('UPDATE project SET status = $1 WHERE id = $2', [status, p.id]);
       return c.json({ ok: `Status changed to ${projectStatusText(status)}.` });
