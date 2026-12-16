@@ -8,7 +8,7 @@ import { load, post } from '../../api.ts';
 import { NextButton, TaskPill, TodoBar, daysLate } from '../../moves.tsx';
 import { ActResult, Flash, Icon, Label, Segments, StageLine, Title, fmtDate, fmtTime, formValues, useMe, words } from '../../ui.tsx';
 import { useActHere } from '../tasks/act.ts';
-import { TickBox, TodoTick } from '../tasks/Todo.tsx';
+import { TickBox, TodoDataButtons, TodoTick, type Todo } from '../tasks/Todo.tsx';
 
 type BoardRow = {
   task_id: number; task_no: number; name: string; status: string; trade: string | null; owner: string | null; waiting_on: string | null;
@@ -16,7 +16,7 @@ type BoardRow = {
 };
 type Member = { id: number; full_name: string; project_role: string };
 type Data = {
-  todos: { id: number; text: string; task_id: number; person_id: number | null }[];
+  todos: (Todo & { task_id: number })[];
   mine: (BoardRow & { i_own: boolean })[];
   doneToday: BoardRow[];
   alerts: { id: number; title: string; body: string | null; created_at: string; read_at: string | null; code: string; task_no: number | null }[];
@@ -107,7 +107,9 @@ function MyTasks({ d, act }: { d: Data; act: Act }) {
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><TaskPill t={t} /><TodoBar done={t.todos_done} total={t.todos_total} /><Link to={base(t.code)} className="text-muted">{t.project}</Link>
             {!t.i_own ? <span className="text-muted">· {t.owner ? `${t.owner}'s task` : 'nobody owns it'}</span> : null}{t.planned_end && !daysLate(t) ? <span className="text-muted">due {fmtDate(t.planned_end)}</span> : null}</div>
           {mine.length ? <ul className="todos compact">{mine.map((x) => <li key={x.id}>
-            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Tick it off" /><div className="todo-text min-w-0 flex-1">{x.text}</div></li>)}</ul> : null}</div>
+            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Tick it off" />
+            {x.need ? <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div><TodoDataButtons x={x} url={url} act={act} /></div>
+              : <div className="todo-text min-w-0 flex-1">{x.text}</div>}</li>)}</ul> : null}</div>
         {t.i_own && !t.todos_total && ['planned', 'confirmed'].includes(t.status) && !t.waiting_on ? <NextButton base={base(t.code)} t={t} act={act} /> : null}</div></li>;
     })}
     {d.doneToday.map((t) => <li key={t.task_id} className="done"><div className="flex items-start gap-3">{t.todos_total

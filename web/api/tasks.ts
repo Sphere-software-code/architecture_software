@@ -12,6 +12,7 @@ import { today } from '../../scripts/lib/cli.ts';
 import { STATUS_TEXT } from '../lib/tasks-status.ts';
 import { fail, formOf, jsonOf, notFound, withProject, type Form, type Row } from './lib.ts';
 import { todayApi } from './tasks-today.ts';
+import { TODO_DATA_COLUMNS, linkTodo, withNeed } from '../lib/todo-need.ts';
 
 const n = (f: Form, k: string) => (f[k] ? Number(f[k]) : null);
 const num = (x: unknown) => (x == null ? null : Number(x));
@@ -134,7 +135,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
   api.get('/projects/:code/tasks/:no{[0-9]+}', withTask(async (c, p, t) => {
     const a = current()!.access;
     const [todos, prereqs, dependents, others, people, l, alerts, history, vendors] = await Promise.all([
-      pool.query(`SELECT td.id::int, td.text, td.person_id::int, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by
+      pool.query(`SELECT td.id::int, td.text, td.person_id::int, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by, ${TODO_DATA_COLUMNS}
           FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
          WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id]),
       pool.query(`SELECT x.task_no, x.name, x.status FROM task_dependency d JOIN task x ON x.id = d.depends_on_task_id WHERE d.task_id = $1 ORDER BY x.task_no`, [t.id]),
@@ -156,7 +157,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
     const { id: _id, ...task } = t;
     return c.json({
       task,
-      todos: todos.rows, prereqs: prereqs.rows, dependents: dependents.rows, others: others.rows, people: people.rows,
+      todos: todos.rows.map(withNeed), prereqs: prereqs.rows, dependents: dependents.rows, others: others.rows, people: people.rows,
       team: l.team, alerts: alerts.rows,
       history: (history.rows as Row[]).map((h) => ({ occurred_at: h.occurred_at, what: historyText(h), full_name: h.full_name ?? null })),
       vendors,
@@ -189,6 +190,15 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
         }
       });
       return c.json({ ok: `${lines.length} to-do${lines.length > 1 ? 's' : ''} added.` });
+    } catch (e) { return fail(c, e); }
+  }));
+
+  // Tick a to-do that is done by data (migration 009) with data already saved: { site_visit_id } or { drawing_revision_id }.
+  api.post('/projects/:code/tasks/:no{[0-9]+}/todos/:id{[0-9]+}/link', withTask(async (c, _p, t) => {
+    const f = await formOf(c);
+    try {
+      const msg = await linkTodo(pool, t.id, c.req.param('id')!, { site_visit_id: str(f, 'site_visit_id'), drawing_revision_id: str(f, 'drawing_revision_id') });
+      return msg ? c.json({ ok: msg }) : fail(c, 'That to-do is no longer open.');
     } catch (e) { return fail(c, e); }
   }));
 

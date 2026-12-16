@@ -7,6 +7,7 @@ import type { ApiDeps } from '../api.ts';
 import { current } from '../access.ts';
 import { PROJECT_EXTRAS } from '../data.ts';
 import type { Row } from './lib.ts';
+import { TODO_DATA_COLUMNS, withNeed } from '../lib/todo-need.ts';
 
 /** The task_board columns the screens need (TaskPill, NextButton, TodoBar), plus the project's code and name. */
 const BOARD = `b.task_id::int, b.task_no, b.name, b.status, b.trade, b.owner, b.waiting_on, b.ready_to_start, b.planned_end,
@@ -18,7 +19,7 @@ export function todayApi(api: Hono, { pool }: ApiDeps): void {
     const scope = (col: string, n: number) => `($${n}::bigint[] IS NULL OR ${col} = ANY($${n}))`;
 
     const [todos, mine, doneToday, alerts, projects] = await Promise.all([
-      pool.query(`SELECT td.id::int, td.text, td.task_id::int, td.person_id::int FROM task_todo td JOIN task t ON t.id = td.task_id
+      pool.query(`SELECT td.id::int, td.text, td.task_id::int, td.person_id::int, ${TODO_DATA_COLUMNS} FROM task_todo td JOIN task t ON t.id = td.task_id
                    WHERE td.done_at IS NULL AND coalesce(td.person_id, t.owner_person_id) = $1 AND t.status NOT IN ('done','verified','cancelled')
                      AND ${scope('td.project_id', 2)} ORDER BY td.sort_order, td.id`, [me.id, ids]),
       pool.query(`SELECT ${BOARD}, (t.owner_person_id = $1) AS i_own
@@ -80,7 +81,7 @@ export function todayApi(api: Hono, { pool }: ApiDeps): void {
     }
 
     return c.json({
-      todos: todos.rows, mine: mine.rows, doneToday: doneToday.rows, alerts: alerts.rows,
+      todos: todos.rows.map(withNeed), mine: mine.rows, doneToday: doneToday.rows, alerts: alerts.rows,
       projects: projects.rows.map((p) => ({
         code: p.code, name: p.name, stage_marks: p.stage_marks ?? '', stage_now: p.stage_now, stage_now_no: p.stage_now_no == null ? null : Number(p.stage_now_no),
         stages_done: Number(p.stages_done), stages_total: Number(p.stages_total), ready_tasks: Number(p.ready_tasks), open_problems: Number(p.open_problems), late: p.late,
