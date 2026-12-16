@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data in at each step</title>
+<meta name="claude:search" content="A map of how information gets into an interior-project management app at each of the 31 steps from brief to handover: which screen, who enters it, and whether the step's data has a proper place yet. Opens with a strip of the 31 steps coloured by how well each is covered, then a step-by-step table grouped by stage, and the gaps in build order. Also called a data-entry map or intake audit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f1f1f1);--red:light-dark(#d4002a,#ff6476);--grey:light-dark(#5e5e5e,#a8a8a8);--mid:light-dark(#9a9a9a,#6c6c6c);--line:light-dark(#dadada,#2e2e2e);--soft:light-dark(#f3f3f3,#191919)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;border-top:10px solid var(--ink)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.band+.band{padding-top:0}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-stretch:112%;font-weight:800;line-height:1.05;margin:0 0 14px}
+h1{font-size:clamp(32px,4.6vw,52px)}
+h2{font-size:clamp(24px,3vw,34px);padding-top:14px;border-top:4px solid var(--ink)}
+h3{font-size:19px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit;text-underline-offset:3px}
+.lede{font-size:18px}
+.cap{font-size:14px;color:var(--grey);margin:0 0 10px}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px 0 0;font-weight:600;font-size:15px}
+.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:16px}
+/* the strip */
+.strip{display:flex;flex-wrap:wrap;gap:14px 6px;margin:26px 0 8px}
+.sg{display:flex;flex-direction:column;gap:6px}
+.sg small{font-size:13px;color:var(--grey);white-space:nowrap}
+.cells{display:flex;gap:3px}
+.c{width:clamp(26px,3.1vw,38px);height:clamp(46px,6vw,70px);display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:13px;font-weight:700;color:var(--bg);background:var(--ink);text-decoration:none}
+.c.p{background:var(--mid)}
+.c.t{background:var(--red)}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0 6px;border-top:1px solid var(--line)}
+.fig{padding:12px 12px 14px 0;border-bottom:1px solid var(--line)}
+.fig b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(40px,5vw,60px);line-height:1}
+.fig.p b{color:var(--mid)}.fig.t b{color:var(--red)}
+.fig span{font-size:14px;color:var(--grey)}
+.todo{background:var(--soft);padding:16px 18px;margin-top:22px}
+.todo ol{margin:6px 0 0;padding-left:20px}.todo li{margin:4px 0}
+/* ways in */
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 clamp(18px,3vw,36px)}
+.way{border-top:1px solid var(--line);padding:12px 0}
+.way p{font-size:15px;margin:0}
+/* step rows */
+.stage{margin-top:26px}
+.stage>p{font-size:15px;color:var(--grey);margin-bottom:6px}
+.r{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(0,2fr) minmax(0,3.2fr) minmax(0,1.5fr);gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.r.h{font-size:13px;color:var(--grey);font-weight:600;border-bottom:2px solid var(--ink);padding:6px 0}
+.r .n{font-weight:700}
+.r .n i{font-style:normal;color:var(--grey);font-weight:600;margin-right:6px}
+.r .w{color:var(--grey);font-size:14px}
+.v{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;margin-top:4px;background:var(--ink);color:var(--bg)}
+.v.p{background:var(--mid)}.v.t{background:var(--red)}
+.gap{color:var(--red)}
+@media(max-width:820px){.r{grid-template-columns:minmax(0,1fr);gap:3px}.r.h{display:none}.r span:empty{display:none}}
+.gaps{counter-reset:g;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 clamp(18px,3vw,36px)}
+.g{border-top:4px solid var(--ink);padding:12px 0 16px}
+.g.first{border-color:var(--red)}
+.g p{font-size:15px;margin:0 0 6px}
+.g .s{font-size:14px;color:var(--grey)}
+footer{font-size:14px;color:var(--grey)}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+<h1>Data in at each step</h1>
+<p class="lede">Site work goes in well: visits, sizes, problems, drawings and daily ticks all have a proper place. What has no place yet is the client's sign-offs, the money side (BOQ, quotes, work orders) and proof from site (photos and test results).</p>
+
+<div class="strip" id="strip" aria-label="The 31 steps, grouped by stage"></div>
+<p class="cap">Each block is one step, numbered as in the template. Black: has a place. Grey: partly. Red: only a tick. Tap a block to jump to its row.</p>
+
+<div class="figs">
+<div class="fig"><b id="nb"></b><span>have a place for their data</span></div>
+<div class="fig p"><b id="np"></b><span>covered in part</span></div>
+<div class="fig t"><b id="nt"></b><span>only a tick on the task</span></div>
+</div>
+
+<div class="todo">
+<h3>What to build next, so every step has a place</h3>
+<ol>
+<li>Sign-offs (Approvals), for steps 4, 6, 9 and 31. The database table is already there.</li>
+<li>BOQ, quotes and material selections, for steps 5 and 8.</li>
+<li>Work orders for vendors, for steps 10 and 22.</li>
+<li>Photos and test results on the task, for steps 2, 13, 14, 15 and 17, and let site supervisors upload them.</li>
+<li>A place for the brief and the client's contact details, for step 1.</li>
+</ol>
+</div>
+
+<nav class="scroll" aria-label="Sections"><a href="#ways">Ways in</a><a href="#setup">Before step 1</a><a href="#steps">Step by step</a><a href="#gaps">Gaps</a></nav>
+</div></section>
+
+<section class="band" id="ways"><div class="wrap">
+<h2>Five ways data gets in</h2>
+<p>Every path goes through the same role checks and the same database rules. The React screens now being built keep these exact paths: only the screens are redrawn.</p>
+<div class="ways">
+<div class="way"><h3>Forms on the screens</h3><p>Each section's "Add" opens a form: projects, people, team, vendors, visits, rooms, sizes, problems, drawings, tasks. Mistakes are explained in plain words and nothing half-saves.</p></div>
+<div class="way"><h3>Pasted site notes</h3><p>On a site visit, paste notes in the shorthand, for example <code>Living 14'6 x 12' x 9'6</code> or <code>crack high: near balcony door</code>. A preview shows every row before it saves, and the text as typed is kept.</p></div>
+<div class="way"><h3>The Excel template</h3><p>Download it, fill in rooms, sizes and problems (vendors too) offline, and upload it to a visit. Every row is checked first, and nothing saves until the file is clean and you confirm.</p></div>
+<div class="way"><h3>Files</h3><p>DWG, DXF, PDF, IFC and photos under Drawings → Files, with previews. A file named "A-101 Living room R1.dwg" fills in the drawing's number, title and revision.</p></div>
+<div class="way"><h3>Ticks</h3><p>On Today, each person ticks the to-dos of their own tasks. The first tick starts the task and the last one finishes it, and the start and end dates fill themselves in.</p></div>
+</div>
+<p class="cap" style="margin-top:12px">Things nobody types: the order of work (a step can't start before the steps it needs), the alert to the next person when their step is free to start, the alert when work is given out, and a log of who changed what.</p>
+</div></section>
+
+<section class="band" id="setup"><div class="wrap">
+<h2>Before step 1: setting up a project</h2>
+<div class="r h"><span>What</span><span>Who</span><span>Where</span><span></span></div>
+<div id="setupRows"></div>
+</div></section>
+
+<section class="band" id="steps"><div class="wrap">
+<h2>Step by step</h2>
+<p>All 31 steps of the "design to handover" template. Every step is also a task with to-dos, an owner, dates and notes, so even the red ones can be ticked off. What's missing there is the step's real output.</p>
+<div id="stages"></div>
+</div></section>
+
+<section class="band" id="gaps"><div class="wrap">
+<h2>Gaps, in the order to build them</h2>
+<div class="gaps" id="gapList"></div>
+<p class="cap">Also not built yet: messages between people (checklist item 3; the database part is written, no screens), client stage payments and vendor bills, change orders, and a view for the client. Entering site visits without a connection is a possible later step, not decided.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<footer>Read from the live code (commit dd8cd0b) and the residential_interior_full template, 16 Dec 2026. "Who" follows the roles in the app: Owner, Project lead, Designer, Site supervisor, Accounts.</footer>
+</div></section>
+
+<script>
+{
+const S = [
+  ['Brief', [1]], ['Site survey', [2]], ['Concept', [3, 4]], ['Design development', [5, 6]], ['Working drawings', [7]],
+  ['BOQ & quotes', [8, 9]], ['Vendor appointment', [10]],
+  ['Execution', [11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]], ['Snags', [30]], ['Handover', [31]]
+];
+const SITE = 'Task owner (often the site supervisor)';
+// step: [name, produces, how it goes in, who, verdict b|p|t, gap note]
+const T = {
+  1: ['Brief & requirements', 'Client, site, budget, dates; who lives there, how each room is used, must-keeps',
+      'Projects → New project: client name, type, city, site address, carpet area, budget, start, target handover. The brief itself only goes in the project\'s Notes as free text.',
+      'Owner adds, project lead edits', 'p', 'No screen for the client\'s phone, email or GST, though the database has the fields.'],
+  2: ['Site survey & measurement', 'Rooms, sizes, doors and windows, existing problems, photos',
+      'Site visits → Add visit (Survey), then rooms, sizes and problems: one at a time, pasted notes, or the Excel template. A preview comes before saving.',
+      'Owner, project lead, designer, site supervisor', 'b', 'Photos go to Files but aren\'t linked to the room or problem, and a site supervisor can\'t upload them.'],
+  3: ['Concept: layout options & mood board', 'Layout options, mood board',
+      'Drawings → Add drawings from the files, kept as Draft or For review; mood board images as Files.',
+      'Designer, project lead, owner', 'b', ''],
+  4: ['Client sign-off: layout & concept', 'The client\'s yes: on what, when, with what comments',
+      'Only the task: tick "Get the written sign-off and file it", upload the signed copy as a File, set the drawing to Approved by hand.',
+      'Project lead', 't', 'Nothing records who approved, when, or what was asked to change.'],
+  5: ['3D views & material selection', '3D views; finishes, samples and fittings, priced against the budget',
+      '3D views as Files or drawings. The selections and their prices have no screen.',
+      'Designer', 'p', 'Brand and product tables exist but are empty and have no screen.'],
+  6: ['Client sign-off: design & materials', 'The client\'s yes on design and materials',
+      'Only the task\'s ticks and a signed copy as a File.', 'Project lead', 't', 'Same gap as step 4.'],
+  7: ['Working drawings issued (GFC)', 'Numbered register, revisions with what changed, the set issued for site',
+      'Drawings → drawing → revision → "Issue for construction": it is stamped, the previous issued revision becomes superseded, and site sees the issued set.',
+      'Designer, project lead, owner', 'b', ''],
+  8: ['BOQ & vendor quotes', 'Lines per room and trade (item, unit, qty, rate); 2+ quotes per trade; comparison',
+      'Nothing yet. Quote PDFs can only go in as loose Files.', 'Designer, project lead', 't',
+      'The BOQ table exists with no screen; quotes have no table.'],
+  9: ['Client sign-off: BOQ & budget', 'The client\'s yes on the BOQ and budget',
+      'Only the task\'s ticks and a signed copy as a File.', 'Project lead', 't', 'Same gap as step 4.'],
+  10: ['Vendor work orders', 'Vendor per trade, scope, rates, dates, the vendor\'s acceptance',
+      'Vendors → put a vendor on the project and on each task. That records who; nothing else.',
+      'Owner, project lead, accounts', 'p', 'Scope, rates, dates and acceptance have no place.'],
+  11: ['Demolition', '', '', '', 'b', ''],
+  12: ['Civil changes', '', '', '', 'b', ''],
+  13: ['Plumbing first fix', '', '', '', 'p', '"Pressure-test the lines" and "Photograph before closing" are ticks: no result, no photo on the task.'],
+  14: ['Electrical first fix', '', '', '', 'p', '"Photograph the conduits before closing" is a tick: no photo on the task.'],
+  15: ['AC first fix', '', '', '', 'p', '"Pressure-test the copper" is a tick: no result recorded.'],
+  16: ['Waterproofing wet areas', '', '', '', 'b', ''],
+  17: ['Ponding test (24-48 h)', '', '', '', 'p', '"Record pass or fail" is a tick and the task notes. A failed test can be logged as a problem on a Quality check visit, but nothing records the retest.'],
+  18: ['False ceiling', '', '', '', 'b', ''],
+  19: ['Wall putty & primer', '', '', '', 'b', ''],
+  20: ['Flooring & wall tiling', '', '', '', 'b', ''],
+  21: ['Check sizes for carpentry & modular', '', 'Re-measure on a site visit (Measurement): the sizes are saved like the survey\'s.', '', 'b', ''],
+  22: ['Carpentry / modular install', '', '', '', 'p', '"Check the delivered units against the order": there is no order in the app to check against.'],
+  23: ['Painting first coat', '', '', '', 'b', ''],
+  24: ['Electrical final fix', '', '', '', 'b', ''],
+  25: ['AC units & commissioning', '', '', '', 'b', ''],
+  26: ['Sanitary fixtures', '', '', '', 'b', ''],
+  27: ['Painting final coat & touch-ups', '', '', '', 'b', ''],
+  28: ['Curtains & blinds', '', '', '', 'b', ''],
+  29: ['Deep clean', '', '', '', 'b', ''],
+  30: ['Snag list & fixes', 'Every defect, room by room, fixed and closed',
+      'Site visits → Add visit (Snag), then problems: one at a time, pasted, or Excel. Each problem moves Open → In progress → Resolved on Problems.',
+      'Owner, project lead, designer, site supervisor', 'b', 'A problem can\'t yet be linked to the task that fixes it (the field exists, no screen).'],
+  31: ['Handover', 'Walkthrough, keys, warranties, manuals, signed handover',
+      'Site visits → Add visit (Handover); warranties and manuals as Files; the client\'s signature only as a tick.',
+      'Project lead', 'p', 'The signed handover is a sign-off: same gap as step 4.']
+};
+const EXEC_NOTE = 'Every site step goes in the same way: its owner ticks the to-dos on Today (first tick starts it, last finishes it, dates fill in). The order of work stops a step from starting early, and the next step\'s owner gets an alert when it is free. The vendor doing it is put on the task. Problems found go on a Progress or Quality check visit.';
+const SETUP = [
+  ['People in the studio', 'Owner', 'People → Add person: name, role, email, phone.'],
+  ['The project', 'Owner (project lead edits)', 'Projects → New project. Status pill in the header: Enquiry, Client, On hold, Completed, Cancelled.'],
+  ['Who works on it', 'Owner, project lead', 'Team → add a person with their role on this project.'],
+  ['Vendors and their trades', 'Owner, project lead, accounts', 'Vendors → Add vendor, then the trades they do.'],
+  ['The 31 steps', 'Owner, project lead', 'Tasks → from the template: 31 tasks, 36 "needs" links and every step\'s to-dos in one go.'],
+  ['Who does each step', 'Owner, project lead', 'Today → "Not given to anyone yet", or "Given to" on the task. The person gets an alert.'],
+  ['The stage plan', 'Owner, project lead', 'Stages → dates per stage, moved on by its buttons. It is typed separately: a stage doesn\'t move when its tasks finish.']
+];
+const GAPS = [
+  ['Sign-offs (Approvals)', 'Steps 4, 6, 9, 31', 'Ask for a sign-off on a drawing revision or a step; record the client\'s decision, the date, the comments and the signed copy. Possible rule: a sign-off step can\'t finish until it is approved. The table exists.'],
+  ['BOQ, quotes and selections', 'Steps 5, 8', 'BOQ lines per room and trade, materials and products picked against the budget, and quotes per trade side by side. The BOQ table exists; quotes need one.'],
+  ['Work orders', 'Steps 10, 22', 'Each vendor\'s scope, rates, dates and acceptance, then checking what was delivered against it. Needs a new table.'],
+  ['Proof on the task', 'Steps 2, 13, 14, 15, 17', 'Photos and test results (pressure tests, ponding test pass or fail, retests) attached to the task or problem. Site supervisors can\'t upload today, because Files follow the Drawings rights, and they can only view those.'],
+  ['The brief and the client', 'Step 1', 'A brief section on the project (who lives there, room by room use, must-keeps) and the client\'s phone, email and GST on the project form.'],
+  ['Stages follow the tasks', 'All stages', 'The stage plan is typed separately from the tasks, so progress is entered twice. Moving a stage on when its tasks finish belongs with checklist item 2 (how the parts link).']
+];
+const V = { b: ['Has a place', ''], p: ['Partly', ' p'], t: ['Only a tick', ' t'] };
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+document.getElementById('strip').innerHTML = S.map(([name, steps]) =>
+  `<div class="sg"><div class="cells">${steps.map((n) => `<a class="c${V[T[n][4]][1]}" href="#s${n}" title="${esc(n + ' ' + T[n][0] + ': ' + V[T[n][4]][0])}">${n}</a>`).join('')}</div><small>${esc(name)}</small></div>`).join('');
+
+const count = (v) => Object.values(T).filter((t) => t[4] === v).length;
+document.getElementById('nb').textContent = count('b');
+document.getElementById('np').textContent = count('p');
+document.getElementById('nt').textContent = count('t');
+
+document.getElementById('setupRows').innerHTML = SETUP.map(([what, who, where]) =>
+  `<div class="r"><span class="n">${esc(what)}</span><span class="w">${esc(who)}</span><span>${esc(where)}</span><span></span></div>`).join('');
+
+const head = '<div class="r h"><span>Step</span><span>What it produces</span><span>How it goes in</span><span>Who</span></div>';
+document.getElementById('stages').innerHTML = S.map(([name, steps]) => {
+  const exec = name === 'Execution';
+  return `<div class="stage"><h3>${esc(name)}</h3>${exec ? `<p>${esc(EXEC_NOTE)}</p>` : ''}${head}${steps.map((n) => {
+    const [step, makes, how, who, v, gap] = T[n];
+    return `<div class="r" id="s${n}"><span class="n"><i>${n}</i>${esc(step)}<br><span class="v${V[v][1]}">${V[v][0]}</span></span>` +
+      `<span>${esc(makes || (exec ? 'Progress: started, finished, by whom' : ''))}</span>` +
+      `<span>${esc(how || (exec ? 'Ticks on Today' : ''))}${gap ? `<br><span class="gap">${esc(gap)}</span>` : ''}</span>` +
+      `<span class="w">${esc(who || (exec ? SITE : ''))}</span></div>`;
+  }).join('')}</div>`;
+}).join('');
+
+document.getElementById('gapList').innerHTML = GAPS.map(([t, s, d], i) =>
+  `<div class="g${i === 0 ? ' first' : ''}"><h3>${i + 1}. ${esc(t)}</h3><p class="s">${esc(s)}</p><p>${esc(d)}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
