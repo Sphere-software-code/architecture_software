@@ -132,7 +132,7 @@ function statusSwitch(p: Record<string, any>, base: string, canChange: boolean):
   const pill = html`<span class="pill ${tone}">${projectStatusText(p.status)}</span>`;
   if (!canChange) return pill;
   return html`<details class="relative" data-menu><summary class="btn light min-h-8 gap-1.5 px-2 list-none [&::-webkit-details-marker]:hidden" aria-label="Change status: now ${projectStatusText(p.status)}">${pill}${icon('chevron', 14, false, 'rotate-90 text-muted')}</summary>
-<form method="post" action="${base}/edit/status" class="menu">${PROJECT_STATUSES.map(([k, text, note]) => html`<button name="status" value="${k}" ${k === p.status ? raw('aria-current="true"') : ''}>${text}<small>${k === p.status ? 'current' : note}</small></button>`)}</form></details>`;
+<form method="post" action="${base}/edit/status" class="menu" data-keep>${PROJECT_STATUSES.map(([k, text, note]) => html`<button name="status" value="${k}" ${k === p.status ? raw('aria-current="true"') : ''}>${text}<small>${k === p.status ? 'current' : note}</small></button>`)}</form></details>`;
 }
 
 /** The top of every project page: back link, name, client and site, stage progress, then the sections bar. */
