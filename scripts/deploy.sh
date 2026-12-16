@@ -42,7 +42,7 @@ ln -sfn "$rel" "$ROOT/current"
 systemctl restart "$SVC"
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
-  if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/robots.txt"; then echo "live: $sha on 127.0.0.1:$PORT"; break; fi
+  if curl -fs -o /dev/null "http://127.0.0.1:$PORT/robots.txt"; then echo "live: $sha on 127.0.0.1:$PORT"; break; fi
 done
 curl -fsS -o /dev/null "http://127.0.0.1:$PORT/robots.txt" || { echo "not answering: journalctl -u $SVC -n 40"; exit 1; }
 
