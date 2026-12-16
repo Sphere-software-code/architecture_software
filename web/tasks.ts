@@ -9,6 +9,7 @@ import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
 import { canEdit, canMoveTask, canTickTodo } from './access.ts';
 import { nextButton, taskPill, todoBar } from './moves.ts';
 import { TODO_DATA_COLUMNS, TODO_NEEDS, linkTodo } from './todo-links.ts';
+import { icon } from './icons.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
@@ -264,7 +265,7 @@ ${rules}`;
     const todos = (await pool.query(`SELECT td.id, td.text, td.person_id, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by, ${TODO_DATA_COLUMNS}
         FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
        WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id])).rows as Row[];
-    const [prereqs, dependents, others, people, team, alerts, history] = await Promise.all([
+    const [prereqs, dependents, others, people, team, alerts, history, near] = await Promise.all([
       pool.query(`SELECT x.task_no, x.name, x.status FROM task_dependency d JOIN task x ON x.id = d.depends_on_task_id WHERE d.task_id = $1 ORDER BY x.task_no`, [t.id]),
       pool.query(`SELECT x.task_no, x.name, x.status FROM task_dependency d JOIN task x ON x.id = d.task_id WHERE d.depends_on_task_id = $1 ORDER BY x.task_no`, [t.id]),
       pool.query(`SELECT task_no, name, status FROM task WHERE project_id = $1 AND id <> $2
@@ -279,6 +280,8 @@ ${rules}`;
                    WHERE (a.entity_type = 'task' AND a.entity_id = $1)
                       OR (a.entity_type = 'task_todo' AND a.project_id = $2 AND (a.new_value->>'task_no')::int = $3)
                    ORDER BY a.occurred_at DESC, a.id DESC`, [t.id, p.id, t.task_no]),
+      pool.query(`SELECT (SELECT jsonb_build_object('no', task_no, 'name', name) FROM task WHERE project_id = $1 AND task_no < $2 ORDER BY task_no DESC LIMIT 1) AS prev,
+                         (SELECT jsonb_build_object('no', task_no, 'name', name) FROM task WHERE project_id = $1 AND task_no > $2 ORDER BY task_no LIMIT 1) AS next`, [p.id, t.task_no]),
     ]);
     const f: Form = Object.fromEntries(Object.entries({
       ...t, planned_start: isoDate(t.planned_start), planned_end: isoDate(t.planned_end), actual_start: isoDate(t.actual_start), actual_end: isoDate(t.actual_end),
@@ -287,7 +290,14 @@ ${rules}`;
     const statusRow = (x: Row) => html`<tr><td>#${x.task_no}</td><td><a href="${base(p)}/tasks/${x.task_no}">${x.name}</a></td><td>${STATUS_TEXT[x.status]}</td>`;
     const unfinished = (prereqs.rows as Row[]).filter((x) => !['done', 'verified', 'cancelled'].includes(x.status));
 
-    const body = html`${CSS}${crumbs(p, html`<a href="${base(p)}/tasks">Tasks</a> /`)}
+    // Back to the list, and on to the task before or after; once this one is finished, the next stands out.
+    const { prev, next } = near.rows[0] as { prev: { no: number; name: string } | null; next: { no: number; name: string } | null };
+    const finished = ['done', 'verified'].includes(t.status);
+    const nav = html`<nav class="mb-3 flex flex-wrap items-center gap-2" aria-label="Tasks">
+<a class="btn light min-h-9 px-3 text-[14px]" href="${base(p)}/tasks">${icon('chevron', 16, false, 'rotate-180')}All tasks</a><span class="flex-1"></span>
+${prev ? html`<a class="btn light min-h-9 px-3 text-[14px]" href="${base(p)}/tasks/${prev.no}" title="#${prev.no} ${prev.name}" aria-label="Previous task: #${prev.no} ${prev.name}">${icon('chevron', 16, false, 'rotate-180')}#${prev.no}</a>` : ''}
+${next ? html`<a class="btn ${finished ? '' : 'light'} min-h-9 min-w-0 px-3 text-[14px]" href="${base(p)}/tasks/${next.no}" title="#${next.no} ${next.name}" aria-label="Next task: #${next.no} ${next.name}">${finished ? 'Next: ' : ''}#${next.no}<span class="max-w-[18rem] truncate max-sm:hidden">${next.name}</span>${icon('chevron', 16)}</a>` : ''}</nav>`;
+    const body = html`${CSS}${crumbs(p)}${nav}
 <h1>#${t.task_no} ${t.name} ${pill(t)}</h1>${okBox(c.req.query('ok'))}${errorBox(c.req.query('err'))}
 ${giveTo(url, t, team as Row[])}
 ${todoSection(url, t, todos, team as Row[])}
