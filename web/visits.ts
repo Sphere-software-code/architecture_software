@@ -10,6 +10,7 @@ import { emptyInput, type IntakeInput } from '../scripts/lib/intake.ts';
 import { type Form, type Row, findProject, isoDate, str } from './data.ts';
 import { SHORTHAND_GUIDE, excelExample, formExample, pasteExample, checkExcel, checkPaste, discardBatch, errorsHtml, planHtml, saveBatch, saveOne, vocabOf, type Checked } from './intake-web.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
+import { todosTickedBy } from './todo-links.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
 const MAX_UPLOAD = 5 * 1024 * 1024;
@@ -58,7 +59,7 @@ ${rows.length ? html`<table><tr><th>Date</th><th>Purpose</th><th>Led by</th><th>
 ${rows.map((v) => html`<tr><td><a href="${visitUrl(p, v.id)}">${fmtDate(v.visit_date)}</a></td><td>${words(v.purpose)}</td><td>${v.led_by ?? ''}</td>
 <td>${v.attendees ?? ''}</td><td>${v.measurements}</td><td>${v.problems}</td></tr>`)}</table>`
   : html`<p class="muted">No visits yet.</p>`}
-${addDialog('Add a site visit', html`<form method="post" action="${visitsUrl(p)}" class="grid card">${await visitFields({})}<div><button>Add visit</button></div></form>
+${addDialog('Add a site visit', html`<form method="post" action="${visitsUrl(p)}" class="grid card">${await visitFields({ purpose: c.req.query('purpose') ?? 'survey' })}<div><button>Add visit</button></div></form>
 <p class="small muted">After adding it you record the rooms, sizes and problems found on it.</p>`, !rows.length)}`;
     return c.html(page(`Visits ${p.code}`, 'projects', body));
   });
@@ -70,7 +71,8 @@ ${addDialog('Add a site visit', html`<form method="post" action="${visitsUrl(p)}
     try {
       const id = (await pool.query(`INSERT INTO site_visit (project_id, visit_date, purpose, led_by_person_id, attendees, notes)
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [p.id, ...visitValues(f)])).rows[0].id;
-      return c.redirect(say(visitUrl(p, id), 'ok', 'Visit added. Now record what you found.'));
+      const ticked = await todosTickedBy(pool, { site_visit_id: id });
+      return c.redirect(say(visitUrl(p, id), 'ok', `Visit added. Now record what you found.${ticked.length ? ` It ticked off ${ticked.join('; ')}.` : ''}`));
     } catch (e) {
       return c.redirect(say(visitsUrl(p), 'err', dbMessage(e)));
     }

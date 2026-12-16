@@ -124,8 +124,8 @@ export async function checkProjectRequest(a: Access, method: string, rest: strin
   const level = onTaskVendors ? a.vendors : levelOf(a, s);
   if (!write) return { ok: true, readOnly: level !== 'edit' };
   if (level === 'edit') return { ok: true, readOnly: false };
-  // Ticking a to-do: yours if it is given to you, or given to nobody on a task you own.
-  const tick = /^tasks\/(\d+)\/todos\/(\d+)\/(tick|untick)$/.exec(rest);
+  // Ticking a to-do (or ticking it with data already saved): yours if it is given to you, or given to nobody on a task you own.
+  const tick = /^tasks\/(\d+)\/todos\/(\d+)\/(tick|untick|link)$/.exec(rest);
   if (s === 'tasks' && a.tasks === 'own' && tick) {
     return (await ownsTodo(tick[1], tick[2])) ? { ok: true, readOnly: true }
       : { ok: false, why: 'You can tick only the to-dos given to you, or the unassigned ones on tasks you own.' };

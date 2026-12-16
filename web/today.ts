@@ -9,6 +9,7 @@ import { PROJECT_EXTRAS } from './data.ts';
 import { icon } from './icons.ts';
 import { daysLate, nextButton, taskPill, todoBar } from './moves.ts';
 import { errorBox, fmtDate, fmtTime, label, okBox, page, segments, stageLine, type Html } from './ui.ts';
+import { TODO_DATA_COLUMNS, TODO_NEEDS } from './todo-links.ts';
 
 const base = (code: string) => `/projects/${encodeURIComponent(code)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -23,6 +24,17 @@ const rows = (items: Html[], empty: string) => items.length
 const tickForm = (action: string, label: string, opts: { status?: string; done?: boolean; disabled?: string } = {}) => html`<form method="post" action="${action}" data-keep class="m-0">
 <input type="hidden" name="back" value="/today">${opts.status ? html`<input type="hidden" name="status" value="${opts.status}">` : ''}
 <button class="tick" ${opts.disabled ? raw('disabled') : ''} aria-label="${opts.done ? 'Untick' : 'Tick'}: ${label}" title="${opts.disabled ?? (opts.done ? 'Untick' : 'Tick it off')}">${opts.done ? raw('&#10003;') : ''}</button></form>`;
+
+/** One of your to-dos. One done by data (migration 009) has no tick box: a button to where it is entered, and the data already saved, if any. */
+function todoLine(url: string, projectUrl: string, x: Record<string, any>) {
+  const need = x.needs ? TODO_NEEDS[x.needs] : undefined;
+  if (!need) return html`<li>${tickForm(`${url}/todos/${x.id}/tick`, x.text)}<div class="todo-text min-w-0 flex-1">${x.text}</div></li>`;
+  const found = x.data_found as { site_visit_id?: number; drawing_revision_id?: number; label: string } | null;
+  return html`<li>${tickForm(`${url}/todos/${x.id}/tick`, x.text, { disabled: `Ticks itself when ${need.what} is saved` })}<div class="min-w-0 flex-1"><div class="todo-text">${x.text}</div>
+<div class="mt-1 flex flex-wrap items-center gap-2"><a class="btn light min-h-8 px-3 text-[13px]" href="${projectUrl}/${need.path}">${need.button}</a>
+${found ? html`<form method="post" action="${url}/todos/${x.id}/link" data-keep class="m-0"><input type="hidden" name="back" value="/today">${found.site_visit_id ? html`<input type="hidden" name="site_visit_id" value="${found.site_visit_id}">` : html`<input type="hidden" name="drawing_revision_id" value="${found.drawing_revision_id}">`}
+<button class="text px-1 text-[13px]">or tick it with ${found.label}</button></form>` : ''}</div></div></li>`;
+}
 
 /**
  * Every task that is yours (you own it, or someone gave you to-dos on it), with a tick box, and your to-dos under
@@ -44,7 +56,7 @@ function myTasks(list: Record<string, any>[], todos: Record<string, any>[], done
 <div class="min-w-0 flex-1"><a href="${url}" class="font-semibold text-fg no-underline hover:underline">#${t.task_no} ${t.name}</a>
 <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">${taskPill(t)}${todoBar(Number(t.todos_done ?? 0), Number(t.todos_total ?? 0))}<a href="${base(t.code)}" class="text-muted">${t.project}</a>
 ${!t.i_own ? html`<span class="text-muted">· ${t.owner ? `${t.owner}'s task` : 'nobody owns it'}</span>` : ''}${t.planned_end && !daysLate(t) ? html`<span class="text-muted">due ${fmtDate(t.planned_end)}</span>` : ''}</div>
-${mine.length ? html`<ul class="todos compact">${mine.map((x) => html`<li>${tickForm(`${url}/todos/${x.id}/tick`, x.text)}<div class="todo-text min-w-0 flex-1">${x.text}</div></li>`)}</ul>` : ''}</div>
+${mine.length ? html`<ul class="todos compact">${mine.map((x) => todoLine(url, base(t.code), x))}</ul>` : ''}</div>
 ${t.i_own && !Number(t.todos_total) && ['planned', 'confirmed'].includes(t.status) && !t.waiting_on ? nextButton(base(t.code), t, '/today') : ''}</div></li>`;
   };
   return html`<div class="sheet px-4"><ul class="mytasks">${list.map(row)}
@@ -62,7 +74,7 @@ export function todayRoutes(app: Hono, pool: pg.Pool): void {
     const scope = (col: string, n: number) => `($${n}::bigint[] IS NULL OR ${col} = ANY($${n}))`;
 
     const [todos, mine, doneToday, alerts, projects] = await Promise.all([
-      pool.query(`SELECT td.id, td.text, td.task_id FROM task_todo td JOIN task t ON t.id = td.task_id
+      pool.query(`SELECT td.id, td.text, td.task_id, ${TODO_DATA_COLUMNS} FROM task_todo td JOIN task t ON t.id = td.task_id
                    WHERE td.done_at IS NULL AND coalesce(td.person_id, t.owner_person_id) = $1 AND t.status NOT IN ('done','verified','cancelled')
                      AND ${scope('td.project_id', 2)} ORDER BY td.sort_order, td.id`, [me.id, ids]),
       pool.query(`SELECT b.*, t.owner_person_id, t.planned_end, p.code, p.name AS project, (t.owner_person_id = $1) AS i_own

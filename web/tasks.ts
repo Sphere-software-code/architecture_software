@@ -8,6 +8,7 @@ import { vendorOptions } from './vendors.ts';
 import { type Form, type Row, findProject, isoDate, str, tx } from './data.ts';
 import { canEdit, canMoveTask, canTickTodo } from './access.ts';
 import { nextButton, taskPill, todoBar } from './moves.ts';
+import { TODO_DATA_COLUMNS, TODO_NEEDS, linkTodo } from './todo-links.ts';
 import { addButton, addDialog, dbMessage, errorBox, fmtDate, fmtTime, input, okBox, page, select, textarea, toolbar, type Html, projectBar } from './ui.ts';
 
 const STATUS_TEXT: Record<string, string> = {
@@ -260,7 +261,7 @@ ${rules}`;
 
   app.get('/:code/tasks/:no{[0-9]+}', withTask(async (c, p, t) => {
     const url = `${base(p)}/tasks/${t.task_no}`;
-    const todos = (await pool.query(`SELECT td.id, td.text, td.person_id, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by
+    const todos = (await pool.query(`SELECT td.id, td.text, td.person_id, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by, ${TODO_DATA_COLUMNS}
         FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
        WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id])).rows as Row[];
     const [prereqs, dependents, others, people, team, alerts, history] = await Promise.all([
@@ -339,6 +340,14 @@ ${alerts.rowCount ? html`<table><tr><th>When</th><th>To</th><th>Alert</th></tr>$
     return c.html(page(`#${t.task_no} ${t.name}`, 'projects', body));
   }));
 
+  /** For a to-do done by data: go to where it is entered, or tick it with data already saved. */
+  const todoDataButtons = (url: string, x: Row, need: { button: string; path: string }) => {
+    const found = x.data_found as { site_visit_id?: number; drawing_revision_id?: number; label: string } | null;
+    return html`<div class="mt-1.5 flex flex-wrap items-center gap-2"><a class="btn light min-h-8 px-3 text-[13px]" href="${url.replace(/\/tasks\/\d+$/, '')}/${need.path}">${need.button}</a>
+${found ? html`<form method="post" action="${url}/todos/${x.id}/link" data-keep class="m-0">${found.site_visit_id ? html`<input type="hidden" name="site_visit_id" value="${found.site_visit_id}">` : html`<input type="hidden" name="drawing_revision_id" value="${found.drawing_revision_id}">`}
+<button class="text px-1 text-[13px]">or tick it with ${found.label}</button></form>` : ''}</div>`;
+  };
+
   /** The task's checklist: tick boxes, who each to-do is for, and (for leads) adding and removing. */
   function todoSection(url: string, t: Row, todos: Row[], team: Row[]): Html {
     const done = todos.filter((x) => x.done_at).length;
@@ -348,9 +357,12 @@ ${alerts.rowCount ? html`<table><tr><th>When</th><th>To</th><th>Alert</th></tr>$
 <div class="flex flex-wrap items-center justify-between gap-3"><div class="label-mono">To-dos${todos.length ? ` · ${done} of ${todos.length} done` : ''}</div>${todos.length ? todoBar(done, todos.length, 'w-40') : ''}</div>
 ${todos.length ? html`<ul class="todos">${todos.map((x) => {
       const mayTick = !locked && canTickTodo(x.person_id, t.owner_person_id);
+      const need = x.needs ? TODO_NEEDS[x.needs] : undefined;
+      const byData = need && !x.done_at;
       return html`<li class="${x.done_at ? 'done' : ''}"><form method="post" action="${url}/todos/${x.id}/${x.done_at ? 'untick' : 'tick'}" data-keep class="m-0">
-<button class="tick" ${mayTick ? '' : raw('disabled')} aria-label="${x.done_at ? 'Untick' : 'Tick'}: ${x.text}" title="${mayTick ? (x.done_at ? 'Untick' : 'Tick') : 'Only the person it is for, or the project lead, can tick this'}">${x.done_at ? raw('&#10003;') : ''}</button></form>
-<div class="min-w-0 flex-1"><div class="todo-text">${x.text}</div><div class="text-[12.5px] text-muted">for ${x.who ?? (t.owner ? `${t.owner} (task owner)` : 'the task owner')}${x.done_at ? html` · ticked${x.ticked_by ? ` by ${x.ticked_by}` : ''} ${fmtTime(x.done_at)}` : ''}</div></div>
+<button class="tick" ${mayTick && !byData ? '' : raw('disabled')} aria-label="${x.done_at ? 'Untick' : 'Tick'}: ${x.text}" title="${byData ? `Ticks itself when ${need.what} is saved` : mayTick ? (x.done_at ? 'Untick' : 'Tick') : 'Only the person it is for, or the project lead, can tick this'}">${x.done_at ? raw('&#10003;') : ''}</button></form>
+<div class="min-w-0 flex-1"><div class="todo-text">${x.text}</div><div class="text-[12.5px] text-muted">for ${x.who ?? (t.owner ? `${t.owner} (task owner)` : 'the task owner')}${x.done_at ? html` · ticked${x.ticked_by ? ` by ${x.ticked_by}` : ''} ${fmtTime(x.done_at)}${x.data_label ? ` with ${x.data_label}` : ''}` : byData ? html` · ticks itself when ${need.what} is saved` : ''}</div>
+${byData && mayTick ? todoDataButtons(url, x, need) : ''}</div>
 ${manage ? html`<form method="post" action="${url}/todos/${x.id}/remove" class="m-0"><button class="text px-2 text-[13px] text-muted" title="Remove this to-do">Remove</button></form>` : ''}</li>`;
     })}</ul>` : html`<p class="mt-2 mb-0 text-muted">No to-dos yet.${manage ? ' Add the steps below; ticking the first one starts the task and ticking the last one finishes it.' : ''}</p>`}
 ${manage ? html`<form method="post" action="${url}/todos" class="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-[1fr_220px_auto] md:items-end">
@@ -397,6 +409,16 @@ ${team.map((m) => {
         }
       });
       return c.redirect(say(back, 'ok', `${lines.length} to-do${lines.length > 1 ? 's' : ''} added.`));
+    } catch (e) { return c.redirect(say(back, 'err', dbMessage(e))); }
+  }));
+
+  /** Tick a to-do that is done by data with data already saved (a visit or a drawing revision). */
+  app.post('/:code/tasks/:no{[0-9]+}/todos/:id{[0-9]+}/link', withTask(async (c, p, t) => {
+    const f = (await c.req.parseBody()) as Form;
+    const back = todoBack(p, t, f);
+    try {
+      const msg = await linkTodo(pool, t.id, c.req.param('id')!, { site_visit_id: str(f, 'site_visit_id'), drawing_revision_id: str(f, 'drawing_revision_id') });
+      return c.redirect(msg ? say(back, 'ok', msg) : say(back, 'err', 'That to-do is no longer open.'));
     } catch (e) { return c.redirect(say(back, 'err', dbMessage(e))); }
   }));
 

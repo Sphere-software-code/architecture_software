@@ -45,9 +45,18 @@ test('cancelling the AC work does not let the false ceiling start before the ele
     const { byName } = await copied(c);
     const no = (name: string) => byName.get(name)!;
     // Steps 1-12 form a chain: finish them in order, by ticking their to-dos (a task with open to-dos can't be
-    // marked done by hand; the last tick finishes it).
+    // marked done by hand; the last tick finishes it). The to-dos done by data (migration 009) get their data:
+    // the survey visit (step 2), a drawing (3), its revision issued for construction (7).
+    const project = (await c.query('SELECT project_id FROM task WHERE id = $1', [no('Brief & requirements').id])).rows[0].project_id;
+    let revision = 0;
     for (let n = 1; n <= 12; n++) {
-      await c.query(`UPDATE task_todo SET done_at = now() WHERE task_id = (SELECT id FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2)`, [no('Brief & requirements').id, n]);
+      if (n === 2) await c.query(`INSERT INTO site_visit (project_id, visit_date, purpose) VALUES ($1, current_date, 'survey')`, [project]);
+      if (n === 3) {
+        const d = (await c.query(`INSERT INTO drawing (project_id, number, title, discipline) VALUES ($1, 'A-101', 'Layout', 'interior') RETURNING id`, [project])).rows[0].id;
+        revision = (await c.query(`INSERT INTO drawing_revision (project_id, drawing_id, revision_code) VALUES ($1, $2, 'R0') RETURNING id`, [project, d])).rows[0].id;
+      }
+      if (n === 7) await c.query('SELECT issue_for_construction($1)', [revision]);
+      await c.query(`UPDATE task_todo SET done_at = now() WHERE needs IS NULL AND task_id = (SELECT id FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2)`, [no('Brief & requirements').id, n]);
       const st = (await c.query(`SELECT status FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2`, [no('Brief & requirements').id, n])).rows[0].status;
       assert.equal(st, 'done', `step ${n} finished by its last tick`);
     }
