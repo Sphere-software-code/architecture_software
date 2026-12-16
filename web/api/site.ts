@@ -12,6 +12,7 @@ import { emptyInput, type IntakeInput } from '../../scripts/lib/intake.ts';
 import { str } from '../data.ts';
 import { dbMessage } from '../ui.ts';
 import { checkExcel, checkPaste, discardBatch, intakeExamples, saveBatch, saveOne, type Checked } from '../lib/site-intake.ts';
+import { todosTickedBy } from '../todo-links.ts';
 import { fail, formOf, notFound, vocabOf, withProject, type Form, type Row } from './lib.ts';
 
 const words = (s: string | null | undefined) => (s ?? '').replaceAll('_', ' ');
@@ -77,7 +78,9 @@ export function siteApi(api: Hono, { pool }: ApiDeps): void {
     try {
       const id = (await pool.query(`INSERT INTO site_visit (project_id, visit_date, purpose, led_by_person_id, attendees, notes)
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [p.id, ...visitValues(f)])).rows[0].id;
-      return c.json({ id: Number(id), ok: 'Visit added. Now record what you found.' }, 201);
+      // A visit of the right purpose ticks the to-dos that wait for one (migration 009): say which.
+      const ticked = await todosTickedBy(pool, { site_visit_id: Number(id) });
+      return c.json({ id: Number(id), ok: `Visit added. Now record what you found.${ticked.length ? ` It ticked off ${ticked.join('; ')}.` : ''}` }, 201);
     } catch (e) {
       return fail(c, e);
     }

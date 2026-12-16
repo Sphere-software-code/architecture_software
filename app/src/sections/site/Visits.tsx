@@ -2,7 +2,7 @@
 // by pasting shorthand notes, uploading the Excel template, or one at a time. Pasted notes and Excel files are
 // checked first and shown as a preview ("Check before saving") with Save / Don't save.
 import { useState, type FormEvent } from 'react';
-import { Link, useLoaderData, useNavigate, type LoaderFunctionArgs } from 'react-router';
+import { Link, useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs } from 'react-router';
 import { formatFtIn } from '../../../../scripts/lib/length.ts';
 import { load, post } from '../../api.ts';
 import { ActResult, AddButton, Choice, Dialog, ErrorBox, Field, TextArea, Title, Toolbar, fmtDate, formValues, projectBase, useAct, useAddDialog, useCan, useProject, words } from '../../ui.tsx';
@@ -53,14 +53,16 @@ function AddVisit({ form }: { form: VisitForm }) {
   const act = useAct();
   const navigate = useNavigate();
   const base = projectBase(p);
+  // A to-do's "Add the survey visit" button opens this form with its purpose picked (visits?purpose=survey#add).
+  const purpose = useSearchParams()[0].get('purpose') || 'survey';
   return <>
-    <form className="grid card" onSubmit={async (e) => {
+    <form key={purpose} className="grid card" onSubmit={async (e) => {
       e.preventDefault();
       const out = await act.run(() => post<{ id: number; ok: string }>(`${base}/visits`, formValues(e.currentTarget)));
       if (out) navigate(`${base}/visits/${out.id}?ok=${encodeURIComponent(out.ok)}`);
     }}>
       <ErrorBox msg={act.error} />
-      <VisitFields form={form} f={{}} />
+      <VisitFields form={form} f={{ purpose }} />
       <div><button disabled={act.busy}>Add visit</button></div></form>
     <p className="small muted">After adding it you record the rooms, sizes and problems found on it.</p>
   </>;
