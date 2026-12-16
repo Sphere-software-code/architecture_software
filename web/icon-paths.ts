@@ -18,7 +18,6 @@ export const ICON_PATHS: Record<string, string> = {
   back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   switch: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
-  messages: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>',
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };

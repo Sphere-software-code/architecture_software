@@ -22,7 +22,7 @@ export function ProjectLayout() {
   const counts: Record<string, [string, string]> = {
     team: [String(p.counts.team), 'on the team'], stages: [`${p.stages_done}/${p.stages_total}`, 'stages done'], visits: [String(p.counts.visits), 'visits'],
     rooms: [String(p.counts.rooms), 'rooms'], problems: [String(p.open_problems), 'open'], tasks: [String(p.counts.tasks), 'tasks'],
-    vendors: [String(p.counts.vendors), 'vendors'], drawings: [String(p.counts.drawings), 'drawings'], messages: [String(p.counts.messages), 'messages'],
+    vendors: [String(p.counts.vendors), 'vendors'], drawings: [String(p.counts.drawings), 'drawings'],
   };
   // The open tab: the longest tab address the page is under (Rooms also covers /measurements, Drawings /files).
   const hrefOf = (k: string) => (k ? `${base}/${k}` : base);

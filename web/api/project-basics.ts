@@ -24,7 +24,6 @@ const PARTS: { key: string; title: string; sql: string; href?: string }[] = [
   { key: 'drawings', title: 'Drawings', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1', href: 'drawings' },
   { key: 'approvals', title: 'Approvals', sql: '' },
   { key: 'boq', title: 'BOQ', sql: '' },
-  { key: 'messages', title: 'Messages', sql: '' },
   { key: 'files', title: 'Files', sql: '', href: 'files' },
   { key: 'imports', title: 'Imports', sql: '' },
 ];

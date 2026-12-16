@@ -52,7 +52,7 @@ export function projectHead(p: Row, a: Access) {
     stage_marks: (p.stage_marks ?? '') as string, stage_now: (p.stage_now ?? null) as string | null,
     stage_now_no: p.stage_now_no == null ? null : Number(p.stage_now_no), stages_done: n('stages_done'), stages_total: n('stages_total'),
     ready_tasks: n('ready_tasks'), open_problems: n('open_problems'),
-    counts: { team: n('n_team'), visits: n('n_visits'), rooms: n('n_rooms'), tasks: n('n_tasks'), vendors: n('n_vendors'), drawings: n('n_drawings'), messages: n('n_messages') },
+    counts: { team: n('n_team'), visits: n('n_visits'), rooms: n('n_rooms'), tasks: n('n_tasks'), vendors: n('n_vendors'), drawings: n('n_drawings') },
   };
 }
 export type ProjectHead = ReturnType<typeof projectHead>;

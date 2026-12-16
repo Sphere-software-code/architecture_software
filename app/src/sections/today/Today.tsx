@@ -19,7 +19,7 @@ type Data = {
   todos: (Todo & { task_id: number })[];
   mine: (BoardRow & { i_own: boolean })[];
   doneToday: BoardRow[];
-  alerts: { id: number; title: string; body: string | null; created_at: string; read_at: string | null; code: string; task_no: number | null; message_id: number | null }[];
+  alerts: { id: number; title: string; body: string | null; created_at: string; read_at: string | null; code: string; task_no: number | null }[];
   projects: {
     code: string; name: string; stage_marks: string; stage_now: string | null; stage_now_no: number | null; stages_done: number; stages_total: number;
     ready_tasks: number; open_problems: number; late: number;
@@ -74,7 +74,7 @@ export function Today() {
                 {p.ready_tasks ? <span className="pill tone-info">{p.ready_tasks} ready to start</span> : null}</span></span><Icon name="chevron" size={18} className="text-muted" /></Link>)}
             empty={a.allProjects ? 'No active projects.' : 'You are not on a project team yet. The project lead adds you on the Team section of a project.'} /></section>
         <section><Label text="Alerts for you" n={d.alerts.length} />
-          <Rows items={d.alerts.map((n) => <Link key={n.id} to={n.message_id ? `${base(n.code)}/${n.task_no ? `tasks/${n.task_no}` : 'messages'}#m${n.message_id}` : `${base(n.code)}/tasks${n.task_no ? `/${n.task_no}` : ''}`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
+          <Rows items={d.alerts.map((n) => <Link key={n.id} to={`${base(n.code)}/tasks${n.task_no ? `/${n.task_no}` : ''}`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
             <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${n.read_at ? 'bg-fill text-muted' : 'bg-accent-soft text-accent'}`}><Icon name="bell" size={16} /></span>
             <span className="min-w-0 flex-1"><span className="block font-medium">{n.title}</span><span className="mt-0.5 block text-[13px] text-muted">{n.body ?? ''} · {fmtTime(n.created_at)}</span></span></Link>)}
             empty="No alerts. You get one when someone gives you a task, or a task of yours can start." /></section>
