@@ -115,8 +115,8 @@ function MyTasks({ d, act }: { d: Data; act: Act }) {
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"><TaskPill t={t} /><TodoBar done={t.todos_done} total={t.todos_total} /><Link to={base(t.code)} className="text-muted">{t.project}</Link>
             {!t.i_own ? <span className="text-muted">· {t.owner ? `Owner: ${t.owner}` : 'Unassigned'}</span> : null}{t.planned_end && !daysLate(t) ? <span className="text-muted">Due {fmtDate(t.planned_end)}</span> : null}</div>
           {mine.length ? <ul className="todos compact">{mine.map((x) => <li key={x.id}>
-            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Mark as done" />
-            {x.need ? <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div><TodoDataButtons x={x} url={url} act={act} /></div>
+            <TodoTick x={x} ownerId={t.owner_person_id} url={url} act={act} tickTitle="Mark as done" waiting={t.waiting_on} />
+            {x.need ? <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div><TodoDataButtons x={x} url={url} act={act} waiting={t.waiting_on} /></div>
               : <div className="todo-text min-w-0 flex-1">{x.text}</div>}</li>)}</ul> : null}</div>
         {t.i_own && !t.todos_total && ['planned', 'confirmed'].includes(t.status) && !t.waiting_on ? <NextButton base={base(t.code)} t={t} act={act} /> : null}</div></li>;
     })}

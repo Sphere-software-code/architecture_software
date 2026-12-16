@@ -34,23 +34,25 @@ const byData = (x: Todo) => !!x.need && !x.done_at;
  * A to-do's tick box: ticks or unticks it (/todos/:id/tick|untick). The person it is for, or anyone who runs the
  * project, may tick it (canTickTodo); a finished-and-checked or cancelled task is locked.
  */
-export function TodoTick({ x, ownerId, url, act, locked = false, tickTitle = 'Tick' }: {
-  x: Todo; ownerId: number | null; url: string; act: Act; locked?: boolean; tickTitle?: string;
+export function TodoTick({ x, ownerId, url, act, locked = false, tickTitle = 'Tick', waiting }: {
+  x: Todo; ownerId: number | null; url: string; act: Act; locked?: boolean; tickTitle?: string; waiting?: string | null;
 }) {
   const can = useCan();
   const mayTick = !locked && can.tickTodo(x.person_id, ownerId);
   return <TickBox label={x.text} done={!!x.done_at} title={x.done_at ? 'Untick' : tickTitle}
-    disabled={byData(x) ? `Ticked automatically when ${x.need!.what} is saved` : mayTick ? undefined : 'Only the assigned person or a project lead can tick this'}
+    disabled={waiting && !x.done_at ? `Waiting on ${waiting}. This can be ticked once that is done.`
+      : byData(x) ? `Ticked automatically when ${x.need!.what} is saved` : mayTick ? undefined : 'Only the assigned person or a project lead can tick this'}
     onTick={() => { if (!act.busy) act.run(() => post(`${url}/todos/${x.id}/${x.done_at ? 'untick' : 'tick'}`)); }} />;
 }
 
 /**
  * For a to-do done by data: a button to where it is entered ("Add the survey visit"), and when the project already
  * has data that would do it, "or tick it with the survey visit of 14 Dec" (/todos/:id/link). `url` is the task's.
+ * While the task waits on another task (`waiting`) the tick would be refused, so that button is left out.
  */
-export function TodoDataButtons({ x, url, act }: { x: Todo; url: string; act: Act }) {
+export function TodoDataButtons({ x, url, act, waiting }: { x: Todo; url: string; act: Act; waiting?: string | null }) {
   if (!byData(x)) return null;
-  const found = x.data_found;
+  const found = waiting ? null : x.data_found;
   return <div className="mt-1.5 flex flex-wrap items-center gap-2">
     <Link className="btn light min-h-8 px-3 text-[13px]" to={`${url.replace(/\/tasks\/\d+$/, '')}/${x.need!.path}`}>{x.need!.button}</Link>
     {found ? <button type="button" className="text px-1 text-[13px]" disabled={act.busy}
@@ -60,17 +62,17 @@ export function TodoDataButtons({ x, url, act }: { x: Todo; url: string; act: Ac
 }
 
 /** One to-do on a task's page: tick box, text, who it is for, when it was ticked, and Remove for those who manage to-dos. */
-export function TodoRow({ x, owner, ownerId, url, act, locked, manage }: {
-  x: Todo; owner: string | null; ownerId: number | null; url: string; act: Act; locked: boolean; manage: boolean;
+export function TodoRow({ x, owner, ownerId, url, act, locked, manage, waiting }: {
+  x: Todo; owner: string | null; ownerId: number | null; url: string; act: Act; locked: boolean; manage: boolean; waiting?: string | null;
 }): ReactNode {
   const can = useCan();
   return <li className={x.done_at ? 'done' : ''}>
-    <TodoTick x={x} ownerId={ownerId} url={url} act={act} locked={locked} />
+    <TodoTick x={x} ownerId={ownerId} url={url} act={act} locked={locked} waiting={waiting} />
     <div className="min-w-0 flex-1"><div className="todo-text">{x.text}</div>
       <div className="text-[12.5px] text-muted">Assigned to {x.who ?? (owner ? `${owner} (task owner)` : 'the task owner')}
         {x.done_at ? ` · Completed${x.ticked_by ? ` by ${x.ticked_by},` : ''} ${fmtTime(x.done_at)}${x.data_label ? `, with ${x.data_label}` : ''}`
           : byData(x) ? ` · Ticked automatically when ${x.need!.what} is saved` : ''}</div>
-      {!locked && can.tickTodo(x.person_id, ownerId) ? <TodoDataButtons x={x} url={url} act={act} /> : null}</div>
+      {!locked && can.tickTodo(x.person_id, ownerId) ? <TodoDataButtons x={x} url={url} act={act} waiting={waiting} /> : null}</div>
     {manage ? <form className="m-0" onSubmit={(e) => { e.preventDefault(); act.run(() => post(`${url}/todos/${x.id}/remove`)); }}>
       <button className="text px-2 text-[13px] text-muted" title="Remove this to-do">Remove</button></form> : null}
   </li>;

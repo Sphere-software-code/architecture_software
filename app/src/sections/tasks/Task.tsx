@@ -72,7 +72,7 @@ export function TaskPage() {
     <h1>#{t.task_no} {t.name} <StatusPill t={t} /></h1>
     <ActResult act={act} />
     {manageTasks && !FINISHED.includes(t.status) ? <GiveTo t={t} team={d.team} url={url} act={act} /> : null}
-    <Todos t={t} todos={d.todos} team={d.team} url={url} act={act} />
+    <Todos t={t} todos={d.todos} team={d.team} url={url} act={act} base={base} waitingOn={unfinished} />
     {d.problems.length ? <FixesProblems base={base} problems={d.problems} /> : null}
     {mayMove ? null : <p className="small muted">Only the task owner or a project lead can change this task's status.</p>}
     {mayMove ? <div className="card"><b>Move to</b>
@@ -170,16 +170,28 @@ function FixesProblems({ base, problems }: { base: string; problems: Data['probl
     <p className="mt-2 mb-0 text-[13px] text-muted">{open ? 'This task can\'t be marked Done until these problems are resolved or marked Won\'t fix. ' : ''}Update them on <Link to={`${base}/problems`}>Problems</Link>.</p></div>;
 }
 
-function Todos({ t, todos, team, url, act }: { t: Task; todos: Todo[]; team: Member[]; url: string; act: Act }) {
+/**
+ * The task's to-dos. While a prerequisite is unfinished (`waitingOn`) the first tick would start the task and the
+ * order of work refuses that, so the to-dos say what they wait on instead of offering ticks that fail.
+ */
+function Todos({ t, todos, team, url, act, base, waitingOn }: {
+  t: Task; todos: Todo[]; team: Member[]; url: string; act: Act; base: string; waitingOn: Other[];
+}) {
   const can = useCan();
   const done = todos.filter((x) => x.done_at).length;
   const locked = ['verified', 'cancelled'].includes(t.status);
   const manage = can.edit('tasks-add') && !locked;
+  const blockers = locked || done === todos.length ? [] : waitingOn;
+  const waiting = blockers.length ? blockers.map((x) => `#${x.task_no} ${x.name}`).join(', ') : null;
   return <section className="sheet mb-5 p-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><div className="label-mono">To-dos{todos.length ? ` · ${done} of ${todos.length} done` : ''}</div>
       {todos.length ? <TodoBar done={done} total={todos.length} className="w-40" /> : null}</div>
+    {waiting ? <p className="mt-2 mb-0 text-[13px]" style={{ color: 'var(--warn)' }}>Waiting on {blockers.map((x, i) =>
+      <Fragment key={x.task_no}>{i ? ', ' : ''}<Link to={`${base}/tasks/${x.task_no}`}>#{x.task_no} {x.name}</Link></Fragment>)}.
+      {' '}These to-dos can be ticked once {blockers.length > 1 ? 'those tasks are' : 'it is'} done or cancelled.
+      {todos.some((x) => x.need && !x.done_at) ? ' Drawings and site visits you save in the meantime can be used to tick them then.' : ''}</p> : null}
     {todos.length ? <ul className="todos">{todos.map((x) =>
-      <TodoRow key={x.id} x={x} owner={t.owner} ownerId={t.owner_person_id} url={url} act={act} locked={locked} manage={manage} />)}</ul>
+      <TodoRow key={x.id} x={x} owner={t.owner} ownerId={t.owner_person_id} url={url} act={act} locked={locked} manage={manage} waiting={waiting} />)}</ul>
       : <p className="mt-2 mb-0 text-muted">No to-dos yet.{manage ? ' Add them below. Ticking the first to-do starts the task and ticking the last one completes it.' : ''}</p>}
     {manage ? <form className="mt-3 grid gap-3 border-t border-line pt-3 md:grid-cols-[1fr_220px_auto] md:items-end" onSubmit={async (e) => {
       e.preventDefault();
