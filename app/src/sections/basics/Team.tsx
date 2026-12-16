@@ -59,7 +59,7 @@ export function Team() {
           <div className="text-[13px] text-muted">{[m.email, m.phone].filter(Boolean).join(' · ') || 'No contact details'}</div></div></div>
         <span className={`pill ${m.project_role === 'project_lead' ? 'tone-info' : 'tone-plain'} nodot`}>{words(m.project_role)}</span>
         <span className="w-28 text-[13px] text-muted">Joined {fmtDate(m.joined_on)}</span><span className="w-20 text-[13px] text-muted">{m.owns} task{m.owns === 1 ? '' : 's'}</span>
-        {edit ? <button type="button" className="light min-h-9 px-3 text-[13px]" disabled={act.busy} onClick={() => setChanging(m)}>Change</button> : null}</div>)}</div>
+        {edit ? <button type="button" className="light min-h-9 px-3 text-[13px]" disabled={act.busy} onClick={() => setChanging(m)} title="Change their role, or mark them as left">Change</button> : null}</div>)}</div>
       : <p className="muted">No team members yet.</p>}
 
     {edit ? <Dialog title={changing?.full_name ?? 'Change'} open={!!changing} onClose={() => setChanging(null)}>

@@ -74,7 +74,7 @@ export function Overview() {
         <section><Label text="Progress" /><div className="sheet p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><div className="text-[16px] font-semibold">
             {now ? `Stage ${now.sort_order} of ${st.length}: ${now.name}` : stagesDone ? `${stagesDone} of ${st.length} stages done` : 'No stage started yet'}</div>
-            <Link to={`${base}/stages`} className="text-[14px]">{can.edit('stages') ? 'Plan stages' : 'Stages'}</Link></div>
+            <Link to={`${base}/stages`} className="text-[14px]">{can.edit('stages') ? 'Plan stages' : 'View stages'}</Link></div>
           <div className="mt-3.5 grid gap-x-[3px] gap-y-1.5" style={{ gridTemplateColumns: `repeat(${st.length},minmax(0,1fr))` }}>{st.map((x) =>
             <div key={x.sort_order} className="min-w-0" title={`${String(x.sort_order).padStart(2, '0')} ${x.name} · ${words(x.status)}`}>
               <div className={`h-[5px] rounded-full ${x.status === 'done' ? 'bg-accent' : x.status === 'skipped' ? 'bg-line-strong' : 'bg-line-strong/70'}`}
@@ -86,19 +86,19 @@ export function Overview() {
           <div className="grid gap-2 sm:grid-cols-2">{todo.map(([, text, href, note]) => <Link key={text} to={href} className="sheet flex items-center gap-3 px-3.5 py-3 text-fg no-underline hover:border-accent">
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-accent-soft text-accent"><Icon name="plus" size={16} /></span>
             <span className="min-w-0"><span className="block text-[14px] font-semibold">{text}</span><span className="block text-[13px] text-muted">{note}</span></span></Link>)}</div></section> : null}
-        <section>{sheetHead('Ready to start', d.ready.count, `${base}/tasks`, 'Board')}{taskRows(d.ready, 'No tasks are ready to start.')}</section>
-        <section>{sheetHead('In progress', d.underWay.count, `${base}/tasks`, 'Board')}{taskRows(d.underWay, 'No tasks in progress.')}</section>
+        <section>{sheetHead('Ready to start', d.ready.count, `${base}/tasks`, 'View all tasks')}{taskRows(d.ready, 'No tasks are ready to start.')}</section>
+        <section>{sheetHead('In progress', d.underWay.count, `${base}/tasks`, 'View all tasks')}{taskRows(d.underWay, 'No tasks in progress.')}</section>
       </div>
       <div className="flex min-w-0 flex-col gap-7">
         <section>{sheetHead('At a glance', null, `${base}/edit`, can.edit('project') ? 'Edit details' : '')}<div className="sheet grid grid-cols-2 gap-x-4 gap-y-3.5 p-4">
           {glance.length ? glance.map(([k, v]) => <div key={k} className="min-w-0"><div className="text-[12.5px] text-muted">{k}</div><div className="mt-0.5 text-[14.5px]">{v}</div></div>)
             : <div className="col-span-2 text-[14px] text-muted">No details yet.</div>}
           {g.notes ? <div className="col-span-2 border-t border-line pt-3 text-[14px] text-muted">{g.notes}</div> : null}</div></section>
-        <section>{sheetHead('Open problems', n('observations'), `${base}/problems`, 'All problems')}{d.problems.length
+        <section>{sheetHead('Open problems', n('observations'), `${base}/problems`, 'View all problems')}{d.problems.length
           ? <div className="sheet divide-y divide-line">{d.problems.map((o, i) => <div key={i} className="flex items-start gap-2.5 px-4 py-3 text-[14px]"><span className={`pill ${SEV[o.severity] ?? 'tone-plain'}`}>{words(o.severity)}</span>
             <span className="min-w-0">{o.description}{o.room ? <> <span className="text-muted">· {o.room}</span></> : null}</span></div>)}</div>
           : <div className="sheet px-4 py-3.5 text-[14px] text-muted">No open problems.</div>}</section>
-        <section>{sheetHead('Team', d.team.length, `${base}/team`, can.edit('team') ? 'Manage' : 'Team')}{d.team.length
+        <section>{sheetHead('Team', d.team.length, `${base}/team`, can.edit('team') ? 'Manage team' : 'View team')}{d.team.length
           ? <div className="sheet divide-y divide-line">{d.team.map((m, i) => <div key={i} className="flex items-center gap-3 px-4 py-2.5"><Avatar name={m.full_name} size="sm" />
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium">{m.full_name}</span><span className="text-[13px] text-muted">{words(m.project_role)}</span></div>)}</div>
           : <div className="sheet px-4 py-3.5 text-[14px] text-muted">No team members yet.{can.edit('team') ? <> <Link to={`${base}/team#add`}>Add member</Link></> : null}</div>}</section>
