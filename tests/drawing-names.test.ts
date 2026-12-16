@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextDrawingNumber, parseDrawingName } from '../web/drawings.ts';
+import { nextDrawingNumber, parseDrawingName } from '../web/lib/drawings-names.ts';
 
 test('a drawing file name gives number, title and revision', () => {
   const cases: [string, ReturnType<typeof parseDrawingName>][] = [
