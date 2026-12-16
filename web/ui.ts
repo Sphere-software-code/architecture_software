@@ -203,6 +203,8 @@ const LENGTH_LIMITS: Record<string, string> = {
   drawing_title_length: '200', observation_description_length: '2000', observation_action_length: '1000', observation_where_length: '300',
 };
 const CONSTRAINT_MESSAGES: Record<string, string> = {
+  task_todo_site_visit_fk: 'A to-do was ticked off with this visit, so it stays. Untick that to-do on its task first.',
+  task_todo_drawing_revision_fk: 'A to-do was ticked off with this revision, so it stays. Untick that to-do on its task first.',
   project_code_key: 'A project with that code already exists. Pick another code.',
   project_check: 'The target handover date is before the start date.',
   project_carpet_area_sqft_check: 'Carpet area must be more than 0.',

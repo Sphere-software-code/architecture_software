@@ -37,3 +37,9 @@ FROM (VALUES
   (31, 1, 'Walk the client through every room'), (31, 2, 'Hand over keys, warranties and manuals'), (31, 3, 'Get the handover signed')
 ) AS s(step_no, ord, text)
 WHERE EXISTS (SELECT 1 FROM task_template tt WHERE tt.template_set = 'residential_interior_full' AND tt.step_no = s.step_no);
+
+-- To-dos done by saving data (migration 009): they tick themselves when that data is saved.
+UPDATE task_template_todo t SET needs = x.needs
+  FROM (VALUES (2, 1, 'survey_visit'), (3, 1, 'drawing'), (7, 3, 'issued_drawing'),
+               (21, 2, 'measurement_visit'), (30, 1, 'snag_visit'), (31, 1, 'handover_visit')) AS x(step_no, sort_order, needs)
+ WHERE t.template_set = 'residential_interior_full' AND t.step_no = x.step_no AND t.sort_order = x.sort_order;
