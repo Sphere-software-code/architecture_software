@@ -134,7 +134,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
 
   api.get('/projects/:code/tasks/:no{[0-9]+}', withTask(async (c, p, t) => {
     const a = current()!.access;
-    const [todos, prereqs, dependents, others, people, l, alerts, history, vendors] = await Promise.all([
+    const [todos, prereqs, dependents, others, people, l, alerts, history, vendors, near] = await Promise.all([
       pool.query(`SELECT td.id::int, td.text, td.person_id::int, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by, ${TODO_DATA_COLUMNS}
           FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
          WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id]),
@@ -153,6 +153,9 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
                       OR (a.entity_type = 'task_todo' AND a.project_id = $2 AND (a.new_value->>'task_no')::int = $3)
                    ORDER BY a.occurred_at DESC, a.id DESC`, [t.id, p.id, t.task_no]),
       vendorChoices(pool, num(t.trade_id)),
+      // The task before and after by number, for the All tasks / previous / next row.
+      pool.query(`SELECT (SELECT jsonb_build_object('no', task_no, 'name', name) FROM task WHERE project_id = $1 AND task_no < $2 ORDER BY task_no DESC LIMIT 1) AS prev,
+                         (SELECT jsonb_build_object('no', task_no, 'name', name) FROM task WHERE project_id = $1 AND task_no > $2 ORDER BY task_no LIMIT 1) AS next`, [p.id, t.task_no]),
     ]);
     const { id: _id, ...task } = t;
     return c.json({
@@ -161,6 +164,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
       team: l.team, alerts: alerts.rows,
       history: (history.rows as Row[]).map((h) => ({ occurred_at: h.occurred_at, what: historyText(h), full_name: h.full_name ?? null })),
       vendors,
+      near: near.rows[0] as { prev: { no: number; name: string } | null; next: { no: number; name: string } | null },
       // The edit form's choices go only to those who may edit tasks (the owner and project leads).
       form: a.tasks === 'all' ? { stages: l.stages, trades: l.trades, rooms: l.rooms } : null,
     });

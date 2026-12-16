@@ -1,17 +1,10 @@
-// useAct for the tasks and Today screens. The old pages answered every change with a fresh ?ok= (or ?err=) message;
-// here the change happens in place and its message shows by the change, so an older ?ok= in the address (say "Task #19
-// added." after landing on a new task) is cleared first, rather than staying on screen beside the new one.
-import { useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
+// useAct for the tasks and Today screens (the shared useAct now clears an older ?ok= / ?err= itself), and the
+// revalidation rule that skips a reload when only the board/list switch or that message changed in the address.
+import type { ShouldRevalidateFunctionArgs } from 'react-router';
 import { useAct } from '../../ui.tsx';
 
 export function useActHere() {
-  const act = useAct();
-  const [q, setQ] = useSearchParams();
-  function run<T>(fn: () => Promise<T>, okText?: string | ((out: T) => string | null | undefined)) {
-    if (q.has('ok') || q.has('err')) setQ((x) => { x.delete('ok'); x.delete('err'); return x; }, { replace: true, preventScrollReset: true });
-    return act.run(fn, okText);
-  }
-  return { ...act, run };
+  return useAct();
 }
 
 /** Don't ask the server again when only the board/list switch or the ?ok=/?err= message changed in the address. */

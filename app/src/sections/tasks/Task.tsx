@@ -5,7 +5,7 @@ import { Link, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 import { FINISHED, STATUSES, STATUS_HELP, STATUS_TEXT, column } from '../../../../web/lib/tasks-status.ts';
 import { load, post } from '../../api.ts';
 import { TodoBar } from '../../moves.tsx';
-import { ActResult, Choice, Title, fmtDate, fmtTime, formValues, projectBase, useCan, useProject, words } from '../../ui.tsx';
+import { ActResult, Choice, Icon, Title, fmtDate, fmtTime, formValues, projectBase, useCan, useProject, words } from '../../ui.tsx';
 import { TASKS_CSS } from './css.ts';
 import { useActHere } from './act.ts';
 import { TaskFields, type Lists, type Member } from './TaskFields.tsx';
@@ -24,6 +24,7 @@ type Data = {
   alerts: { title: string; body: string | null; created_at: string; full_name: string }[];
   history: { occurred_at: string; what: string; full_name: string | null }[];
   vendors: Vendor[]; form: Omit<Lists, 'team'> | null;
+  near: { prev: { no: number; name: string } | null; next: { no: number; name: string } | null };
 };
 
 export const taskLoader = ({ params, request }: LoaderFunctionArgs) =>
@@ -58,7 +59,7 @@ export function TaskPage() {
   return <>
     <Title>{`#${t.task_no} ${t.name}`}</Title>
     <style>{TASKS_CSS}</style>
-    <p className="small crumb"><Link to={`${base}/tasks`}>Tasks</Link> /</p>
+    <TaskNav base={base} near={d.near} finished={['done', 'verified'].includes(t.status)} />
     <h1>#{t.task_no} {t.name} <StatusPill t={t} /></h1>
     <ActResult act={act} />
     {manageTasks && !FINISHED.includes(t.status) ? <GiveTo t={t} team={d.team} url={url} act={act} /> : null}
@@ -170,4 +171,16 @@ function Todos({ t, todos, team, url, act }: { t: Task; todos: Todo[]; team: Mem
       <div><button disabled={act.busy}>Add</button></div></form> : null}
     {todos.length && !locked ? <p className="mt-3 mb-0 text-[13px] text-muted">The first tick starts the task, the last tick finishes it; unticking moves it back to in progress.</p> : null}
   </section>;
+}
+
+/** Back to the list, and on to the task before or after by number; once this one is finished, the next stands out. */
+function TaskNav({ base, near, finished }: { base: string; near: { prev: { no: number; name: string } | null; next: { no: number; name: string } | null }; finished: boolean }) {
+  const { prev, next } = near;
+  return <nav className="mb-3 flex flex-wrap items-center gap-2" aria-label="Tasks">
+    <Link className="btn light min-h-9 px-3 text-[14px]" to={`${base}/tasks`}><Icon name="chevron" size={16} className="rotate-180" />All tasks</Link><span className="flex-1" />
+    {prev ? <Link className="btn light min-h-9 px-3 text-[14px]" to={`${base}/tasks/${prev.no}`} title={`#${prev.no} ${prev.name}`} aria-label={`Previous task: #${prev.no} ${prev.name}`}>
+      <Icon name="chevron" size={16} className="rotate-180" />#{prev.no}</Link> : null}
+    {next ? <Link className={`btn ${finished ? '' : 'light'} min-h-9 min-w-0 px-3 text-[14px]`} to={`${base}/tasks/${next.no}`} title={`#${next.no} ${next.name}`} aria-label={`Next task: #${next.no} ${next.name}`}>
+      {finished ? 'Next: ' : ''}#{next.no}<span className="max-w-[18rem] truncate max-sm:hidden">{next.name}</span><Icon name="chevron" size={16} /></Link> : null}
+  </nav>;
 }

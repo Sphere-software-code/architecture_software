@@ -48,10 +48,14 @@ export const projectBase = (p: { code: string }) => `/projects/${encodeURICompon
  */
 export function useAct() {
   const revalidator = useRevalidator();
+  const [q, setQ] = useSearchParams();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   async function run<T>(fn: () => Promise<T>, okText?: string | ((out: T) => string | null | undefined)): Promise<T | undefined> {
+    // An older ?ok= / ?err= in the address ("Visit added." after landing on the visit) goes, so it doesn't stay on
+    // screen beside this change's own message.
+    if (q.has('ok') || q.has('err')) setQ((x) => { x.delete('ok'); x.delete('err'); return x; }, { replace: true, preventScrollReset: true });
     setBusy(true);
     setError(null);
     setOk(null);
