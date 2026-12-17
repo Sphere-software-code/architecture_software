@@ -122,7 +122,7 @@ ${Number(x.id) === signedIn ? html`<span class="pill tone-info">Signed in</span>
         if (api) return c.json({ error: verdict.why }, 403);
         if (write) return c.redirect(say(backPath(c, fallback), 'err', verdict.why));
         return c.html(page('Access restricted', 'projects', html`<h1>Access restricted</h1><p class="text-muted">${verdict.why}</p>
-<p><a href="${fallback}">Go back</a></p>`), 403);
+<p><a href="${fallback}">Go back</a> · <a href="/projects">All projects</a></p>`), 403);
       }
       ctx.readOnly = verdict.readOnly;
       await next();

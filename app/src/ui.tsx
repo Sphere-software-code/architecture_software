@@ -248,7 +248,8 @@ export function RouteError() {
   return <div className="mx-auto max-w-[640px] py-6">
     <Title>{status === 403 ? 'Access restricted' : status === 404 ? 'Not found' : 'Something went wrong'}</Title>
     <h1>{status === 403 ? 'Access restricted' : status === 404 ? 'Not found' : 'Something went wrong'}</h1>
-    <p className="text-muted">{status === 403 && !(e instanceof ApiError) ? 'Your role does not have access to this page.' : msg}</p><p><a href="/today">Go to Today</a></p></div>;
+    <p className="text-muted">{status === 403 && !(e instanceof ApiError) ? 'Your role does not have access to this page.' : msg}</p>
+    <p className="flex gap-4"><a href="/projects">All projects</a><a href="/today">Go to Today</a></p></div>;
 }
 
 /** A screen whose section is still being moved over (replaced as each part is written). */

@@ -46,7 +46,7 @@ test('a tick cannot start a task that waits on an unfinished one; the error name
   await rolledBack(async (c) => {
     const s = await setup(c, 'TD-2');
     const t = await s.todo(s.b, 'Draw options');
-    await expectError(c, 'UPDATE task_todo SET done_at = now() WHERE id = $1', [t], /waiting on #1 Survey/);
+    await expectError(c, 'UPDATE task_todo SET done_at = now() WHERE id = $1', [t], /waits on #1 Survey/);
   });
 });
 
@@ -69,7 +69,7 @@ test('adding a to-do to a finished task moves it back to in progress; verified t
     await c.query('DELETE FROM task_todo WHERE task_id = $1 AND done_at IS NULL', [s.a]);
     assert.equal((await status(c, s.a)).status, 'done', 'removing the last open one finishes it');
     await c.query("UPDATE task SET status = 'verified' WHERE id = $1", [s.a]);
-    await expectError(c, 'UPDATE task_todo SET done_at = NULL WHERE id = $1', [t], /is verified: its to-dos can't change/);
+    await expectError(c, 'UPDATE task_todo SET done_at = NULL WHERE id = $1', [t], /is verified, so its to-dos can't change/);
   });
 });
 

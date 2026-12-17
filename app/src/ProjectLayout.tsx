@@ -48,7 +48,7 @@ export function ProjectLayout() {
             ? <Menu label={`Change status (current: ${projectStatusText(p.status)})`} button={<><ProjectStatusPill status={p.status} /><Icon name="chevron" size={14} className="rotate-90 text-muted" /></>}
                 summaryClassName="light min-h-8 gap-1.5 px-2">
                 {PROJECT_STATUSES.map(([k, text, note]) => <button key={k} type="button" disabled={act.busy} aria-current={k === p.status ? 'true' : undefined}
-                  onClick={() => k !== p.status && act.run(() => post(`${base}/edit/status`, { status: k }), `Status changed to ${text}.`)}>
+                  onClick={() => k !== p.status && confirm(`Change ${p.name} from ${projectStatusText(p.status)} to ${text}?`) && act.run(() => post(`${base}/edit/status`, { status: k }), `Status changed to ${text}.`)}>
                   <span className="flex items-center gap-1.5">{text}{k === p.status ? <Icon name="check" size={14} className="text-accent" /> : null}</span><small>{k === p.status ? `${note} (current)` : note}</small></button>)}
               </Menu>
             : <ProjectStatusPill status={p.status} />}

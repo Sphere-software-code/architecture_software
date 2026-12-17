@@ -1,5 +1,6 @@
 // Projects: the studio's (or your) projects as cards, with totals and a status filter, and "New project" for the owner.
 // The pattern every screen follows: a loader reads /api/<the page's address>; changes go through useAct + post.
+import { useState } from 'react';
 import { Link, useLoaderData, useNavigate, useSearchParams, type LoaderFunctionArgs, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { projectStatusText } from '../../../web/shared.ts';
 import { load, post } from '../api.ts';
@@ -29,7 +30,11 @@ export function Projects() {
   const [adding, setAdding] = useAddDialog(canCreate && !all.length);
   const statuses = [...new Set(all.map((r) => r.status))];
   const show = statuses.includes(q.get('status') ?? '') ? q.get('status')! : '';
-  const rows = show ? all.filter((r) => r.status === show) : all;
+  // The search box: any word of the name, code, client or city (no need to ask the server, the list is all here).
+  const [find, setFind] = useState('');
+  const terms = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (r: Card) => { const hay = [r.name, r.code, r.client, r.city].filter(Boolean).join(' ').toLowerCase(); return terms.every((w) => hay.includes(w)); };
+  const rows = (show ? all.filter((r) => r.status === show) : all).filter(matches);
   const sum = (k: 'done' | 'pending' | 'late' | 'open_problems') => all.reduce((t, r) => t + r[k], 0);
   const today = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date());
   const pill = (key: string, text: string, n: number) => <Link key={key || 'all'} to={key ? `/projects?status=${key}` : '/projects'}
@@ -47,7 +52,9 @@ export function Projects() {
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><Label text="Project list" />
         <div className="flex flex-wrap gap-1.5">{pill('', 'All', all.length)}{statuses.length > 1 ? statuses.map((st) => pill(st, projectStatusText(st), all.filter((r) => r.status === st).length)) : null}</div></div>
-      <div className="grid gap-4 md:grid-cols-2">{rows.map((r) => <ProjectCard key={r.code} r={r} />)}</div>
+      <input type="search" value={find} onChange={(e) => setFind(e.currentTarget.value)} placeholder="Search by name, code, client or city" aria-label="Search projects" className="mb-4 w-full max-w-md" />
+      {rows.length ? <div className="grid gap-4 md:grid-cols-2">{rows.map((r) => <ProjectCard key={r.code} r={r} />)}</div>
+        : <div className="sheet px-4 py-3.5 text-[14px] text-muted">No projects match “{find.trim()}”{show ? ` among ${projectStatusText(show)} projects` : ''}. <button type="button" className="light ml-1" onClick={() => setFind('')}>Clear search</button></div>}
     </> : <div className="sheet p-10 text-center"><p className="display text-[20px]">{allProjects ? 'No projects yet' : 'You are not on any project team yet'}</p>
       <p className="text-muted">{allProjects ? 'Create your first project to start planning it.' : "A project lead can add you from the project's Team tab."}</p>
       {canCreate ? <AddButton label="New project" onClick={() => setAdding(true)} /> : null}</div>}

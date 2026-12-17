@@ -80,7 +80,7 @@ export function Team() {
             {edit ? <>
               <button type="button" className="btn light" disabled={act.busy} onClick={() => void send(`/${m.person_id}/rejoin`, {})}>Add back to team</button>
               {m.removable ? <button type="button" className="btn light" disabled={act.busy} title="For someone added by mistake. Only possible when they have no tasks on this project."
-                onClick={() => void send(`/${m.person_id}/remove`, {})}>Remove from project</button> : null}
+                onClick={() => { if (confirm(`Remove ${m.full_name} from this project? They will no longer be listed on its team.`)) void send(`/${m.person_id}/remove`, {}); }}>Remove from project</button> : null}
             </> : null}
           </td></tr>)}</tbody></table>
     </> : null}

@@ -63,6 +63,6 @@ test('cancelling the AC work does not let the false ceiling start before the ele
     }
     await c.query(`UPDATE task SET status = 'cancelled' WHERE id = $1`, [no('AC first fix (copper piping, drain)').id]);
     await expectError(c, `UPDATE task SET status = 'in_progress' WHERE id = $1`, [no('False ceiling').id],
-      /False ceiling cannot move to in_progress: waiting on #14 Electrical first fix/);
+      /False ceiling can't start yet: it waits on #14 Electrical first fix/);
   });
 });

@@ -237,12 +237,14 @@ export function drawingsApi(api: Hono, { pool, files }: ApiDeps): void {
     const id = c.req.param('id');
     try {
       const gone = await tx(pool, async (cl) => {
+        if (!(await cl.query('SELECT 1 FROM drawing WHERE id = $1 AND project_id = $2 FOR UPDATE', [id, p.id])).rowCount) return null;
         const issued = (await cl.query(`SELECT 1 FROM drawing_revision WHERE drawing_id = $1 AND project_id = $2 AND status IN ('issued_for_construction','superseded')`, [id, p.id])).rowCount;
         if (issued) return false;
         await cl.query('DELETE FROM drawing_revision WHERE drawing_id = $1 AND project_id = $2', [id, p.id]);
         await cl.query('DELETE FROM drawing WHERE id = $1 AND project_id = $2', [id, p.id]);
         return true;
       });
+      if (gone === null) return notFound(c, 'That drawing');
       return gone ? c.json({ ok: 'Drawing deleted.' }) : fail(c, 'A revision of this drawing has been issued for construction, so the drawing stays in the register.');
     } catch (e) {
       return fail(c, `Drawing not deleted. ${message(e)}`);

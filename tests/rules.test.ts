@@ -39,7 +39,7 @@ test('AC confirm is blocked while electrical first fix is planned, and the error
   await rolledBack(async (c) => {
     const s = await projectWithTemplates(c, 'T-GATE');
     await expectError(c, `UPDATE task SET status = 'confirmed' WHERE id = $1`, [s.task(6)],
-      /#6 AC first fix.*cannot move to confirmed: waiting on #5 Electrical first fix .*\(planned\)/);
+      /#6 AC first fix.*can't start yet: it waits on #5 Electrical first fix .*\(Planned\)/);
   });
 });
 
@@ -86,7 +86,7 @@ test('a dependency cycle is rejected, for tasks and for templates', async () => 
   await rolledBack(async (c) => {
     const s = await projectWithTemplates(c, 'T-CYC');
     await expectError(c, 'INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES ($1, $2, $3)',
-      [s.projectId, s.task(1), s.task(18)], /cycle: #1 Site survey & measurement needs #18 Handover needs .* needs #1 /);
+      [s.projectId, s.task(1), s.task(18)], /in a loop: #1 Site survey & measurement needs #18 Handover needs .* needs #1 /);
     await expectError(c,
       `INSERT INTO task_template_dependency (template_set, task_template_id, depends_on_template_id)
        SELECT 'residential_interior', a.id, b.id FROM task_template a, task_template b
@@ -143,7 +143,7 @@ test('an unfinished prerequisite cannot be added to a task that has started', as
     for (const no of [1, 2, 3]) await setStatus(c, s.task(no), 'done');
     await setStatus(c, s.task(4), 'confirmed');
     await expectError(c, 'INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES ($1, $2, $3)',
-      [s.projectId, s.task(4), s.task(6)], /#4 Plumbing first fix .* is already confirmed, so it cannot get the unfinished prerequisite #6 AC first fix/);
+      [s.projectId, s.task(4), s.task(6)], /#4 Plumbing first fix.* is already confirmed, so it can't get the unfinished prerequisite #6 AC first fix/);
   });
 });
 
@@ -153,7 +153,7 @@ test('a finished prerequisite cannot be reopened once a task depending on it has
     await setStatus(c, s.task(1), 'done');
     await setStatus(c, s.task(2), 'in_progress');
     await expectError(c, `UPDATE task SET status = 'in_progress' WHERE id = $1`, [s.task(1)],
-      /#1 Site survey .* cannot go back to in_progress: .*#2 Demolition \(in_progress\)/);
+      /#1 Site survey .* can't move back to In progress: .*#2 Demolition \(In progress\)/);
   });
 });
 
