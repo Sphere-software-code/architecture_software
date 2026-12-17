@@ -15,7 +15,8 @@ export function ProjectLayout() {
   const base = projectBase(p);
   const adds: [string, string, string, boolean][] = [
     ['tasks#add', 'Task', 'A step in the work plan', can.edit('tasks-add')], ['visits#add', 'Site visit', 'Record rooms, measurements and problems', can.edit('visits')],
-    ['drawings#add', 'Drawing', 'With its first revision', can.edit('drawings')], ['team#add', 'Team member', 'Someone from the studio', can.edit('team')],
+    ['drawings#add', 'Drawing', 'With its first revision', can.edit('drawings')], ['approvals#add', 'Approval', 'Ask the client or a team member to sign off', can.edit('approvals')],
+    ['team#add', 'Team member', 'Someone from the studio', can.edit('team')],
   ].filter(([, , , ok]) => ok) as [string, string, string, boolean][];
   const tabs = PROJECT_TABS.filter(([k]) => can.access.tabs.includes(k));
   // The number on each tab is how many of that thing the project has (problems: the ones still open).
@@ -23,6 +24,7 @@ export function ProjectLayout() {
     team: [String(p.counts.team), 'team members'], stages: [`${p.stages_done}/${p.stages_total}`, 'stages done'], visits: [String(p.counts.visits), 'visits'],
     rooms: [String(p.counts.rooms), 'rooms'], problems: [String(p.open_problems), 'open problems'], tasks: [String(p.counts.tasks), 'tasks'],
     vendors: [String(p.counts.vendors), 'vendors'], drawings: [String(p.counts.drawings), 'drawings'],
+    approvals: [String(p.counts.approvals), 'approvals waiting for an answer'],
   };
   // The open tab: the longest tab address the page is under (Rooms also covers /measurements, Drawings /files).
   const hrefOf = (k: string) => (k ? `${base}/${k}` : base);

@@ -17,6 +17,7 @@ import { projectBasicsApi } from './api/project-basics.ts';
 import { siteApi } from './api/site.ts';
 import { tasksApi } from './api/tasks.ts';
 import { drawingsApi } from './api/drawings.ts';
+import { approvalsApi } from './api/approvals.ts';
 
 export interface ApiDeps { pool: pg.Pool; store: LocalStore; files: FileService }
 
@@ -30,7 +31,7 @@ export function apiRoutes(deps: ApiDeps): Hono {
     await next();
     if (!c.res.headers.has('cache-control')) c.header('Cache-Control', 'no-store');
   });
-  for (const add of [meApi, projectsApi, peopleVendorsApi, projectBasicsApi, siteApi, tasksApi, drawingsApi]) add(api, deps);
+  for (const add of [meApi, projectsApi, peopleVendorsApi, projectBasicsApi, siteApi, tasksApi, drawingsApi, approvalsApi]) add(api, deps);
   api.all('*', (c) => c.json({ error: 'There is nothing at this address.' }, 404));
   return api;
 }

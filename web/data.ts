@@ -23,7 +23,8 @@ export const TAB_COUNTS = `
   (SELECT count(*) FROM space s WHERE s.project_id = p.id) AS n_rooms,
   (SELECT count(*) FROM task t WHERE t.project_id = p.id AND t.status <> 'cancelled') AS n_tasks,
   (SELECT count(DISTINCT tp.vendor_id) FROM task_participant tp JOIN task t ON t.id = tp.task_id WHERE t.project_id = p.id AND tp.vendor_id IS NOT NULL) AS n_vendors,
-  (SELECT count(*) FROM drawing d WHERE d.project_id = p.id) AS n_drawings`;
+  (SELECT count(*) FROM drawing d WHERE d.project_id = p.id) AS n_drawings,
+  (SELECT count(*) FROM approval a WHERE a.project_id = p.id AND a.status = 'pending') AS n_approvals`;
 
 export async function findProject(pool: pg.Pool, code: string): Promise<Row | undefined> {
   const r = await pool.query(

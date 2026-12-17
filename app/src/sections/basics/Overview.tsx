@@ -12,6 +12,7 @@ type Data = {
   stages: { sort_order: number; name: string; status: string; planned_start: string | null; planned_end: string | null }[];
   ready: { count: number; rows: Task[] }; underWay: { count: number; rows: Task[] };
   problems: { description: string; severity: string; room: string | null }[];
+  approvals: { id: number; title: string; requested_at: string; approver: string }[];
   team: { full_name: string; project_role: string }[];
   tasksTotal: number; tasksDone: number;
   glance: { target_handover_date: string | null; start_date: string | null; budget_amount: number | null; carpet_area_sqft: number | null; notes: string | null };
@@ -94,6 +95,10 @@ export function Overview() {
           {glance.length ? glance.map(([k, v]) => <div key={k} className="min-w-0"><div className="text-[12.5px] text-muted">{k}</div><div className="mt-0.5 text-[14.5px]">{v}</div></div>)
             : <div className="col-span-2 text-[14px] text-muted">No details yet.</div>}
           {g.notes ? <div className="col-span-2 border-t border-line pt-3 text-[14px] text-muted">{g.notes}</div> : null}</div></section>
+        {can.access.tabs.includes('approvals') ? <section>{sheetHead('Waiting for approval', n('approvals'), `${base}/approvals`, 'View all approvals')}{d.approvals.length
+          ? <div className="sheet divide-y divide-line">{d.approvals.map((a) => <Link key={a.id} to={`${base}/approvals#a${a.id}`} className="block px-4 py-3 text-[14px] text-fg no-underline hover:bg-fill/60">
+            <span className="font-medium">{a.title}</span><span className="block text-[13px] text-muted">{a.approver} · asked {fmtDate(a.requested_at)}</span></Link>)}</div>
+          : <div className="sheet px-4 py-3.5 text-[14px] text-muted">Nothing is waiting for an approval.</div>}</section> : null}
         <section>{sheetHead('Open problems', n('observations'), `${base}/problems`, 'View all problems')}{d.problems.length
           ? <div className="sheet divide-y divide-line">{d.problems.map((o, i) => <div key={i} className="flex items-start gap-2.5 px-4 py-3 text-[14px]"><span className={`pill ${SEV[o.severity] ?? 'tone-plain'}`}>{words(o.severity)}</span>
             <span className="min-w-0">{o.description}{o.room ? <> <span className="text-muted">· {o.room}</span></> : null}</span></div>)}</div>

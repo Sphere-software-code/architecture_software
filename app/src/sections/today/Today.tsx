@@ -19,7 +19,7 @@ type Data = {
   todos: (Todo & { task_id: number })[];
   mine: (BoardRow & { i_own: boolean })[];
   doneToday: BoardRow[];
-  alerts: { id: number; title: string; body: string | null; created_at: string; read_at: string | null; code: string; task_no: number | null }[];
+  alerts: { id: number; title: string; body: string | null; created_at: string; read_at: string | null; code: string; task_no: number | null; approval_id: number | null }[];
   projects: {
     code: string; name: string; stage_marks: string; stage_now: string | null; stage_now_no: number | null; stages_done: number; stages_total: number;
     ready_tasks: number; open_problems: number; late: number;
@@ -82,10 +82,10 @@ export function Today() {
                 {p.ready_tasks ? <span className="pill tone-info">{p.ready_tasks} ready to start</span> : null}</span></span><Icon name="chevron" size={18} className="text-muted" /></Link>)}
             empty={a.allProjects ? 'No active projects.' : "You are not on any project team yet. A project lead can add you from the project's Team tab."} /></section>
         <section><Label text="Notifications" n={d.alerts.length} />
-          <Rows items={d.alerts.map((n) => <Link key={n.id} to={`${base(n.code)}/tasks${n.task_no ? `/${n.task_no}` : ''}`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
+          <Rows items={d.alerts.map((n) => <Link key={n.id} to={n.approval_id ? `${base(n.code)}/approvals#a${n.approval_id}` : `${base(n.code)}/tasks${n.task_no ? `/${n.task_no}` : ''}`} className="flex items-start gap-3 px-4 py-3 text-fg no-underline hover:bg-fill/60">
             <span className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${n.read_at ? 'bg-fill text-muted' : 'bg-accent-soft text-accent'}`}><Icon name="bell" size={16} /></span>
             <span className="min-w-0 flex-1"><span className="block font-medium">{n.title}</span><span className="mt-0.5 block text-[13px] text-muted">{n.body ?? ''} · {fmtTime(n.created_at)}</span></span></Link>)}
-            empty="No notifications. You are notified when a task is assigned to you or one of your tasks is ready to start." /></section>
+            empty="No notifications. You are notified when a task is assigned to you, one of your tasks is ready to start, or an approval is asked of you or answered." /></section>
       </div>
     </div>
     <p className="mt-10 border-t border-line pt-4 text-[13px] text-muted">{ACCESS_TEXT[me.role] ?? a.sees} <a href="/signin" className="text-muted">Switch profile</a></p>

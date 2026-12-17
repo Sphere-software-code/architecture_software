@@ -134,7 +134,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
 
   api.get('/projects/:code/tasks/:no{[0-9]+}', withTask(async (c, p, t) => {
     const a = current()!.access;
-    const [todos, prereqs, dependents, others, people, l, alerts, history, vendors, near, problems] = await Promise.all([
+    const [todos, prereqs, dependents, others, people, l, alerts, history, vendors, near, problems, approvals, approvalWhy] = await Promise.all([
       pool.query(`SELECT td.id::int, td.text, td.person_id::int, td.done_at, pe.full_name AS who, tb.full_name AS ticked_by, ${TODO_DATA_COLUMNS}
           FROM task_todo td LEFT JOIN person pe ON pe.id = td.person_id LEFT JOIN person tb ON tb.id = td.done_by_person_id
          WHERE td.task_id = $1 ORDER BY td.sort_order, td.id`, [t.id]),
@@ -160,6 +160,13 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
       pool.query(`SELECT o.id::int, o.description, o.severity, o.status, s.name AS room, o.site_visit_id::int, v.visit_date
                     FROM observation o JOIN site_visit v ON v.id = o.site_visit_id LEFT JOIN space s ON s.id = o.space_id
                    WHERE o.task_id = $1 ORDER BY o.status IN ('resolved','wont_fix'), o.id`, [t.id]),
+      // Its approvals (migration 014), newest first: the newest one that isn't withdrawn decides whether it can be completed.
+      pool.query(`SELECT a.id::int, a.title, a.status, a.requested_at, a.decided_at, a.decision_note,
+                         CASE WHEN a.approver_kind = 'client' THEN coalesce(c.name, 'The client') ELSE ap.full_name END AS approver
+                    FROM approval a JOIN project p ON p.id = a.project_id LEFT JOIN client c ON c.id = p.client_id LEFT JOIN person ap ON ap.id = a.approver_person_id
+                   WHERE a.task_id = $1 ORDER BY a.requested_at DESC, a.id DESC`, [t.id]),
+      pool.query(`SELECT task_approval_problem(t.id) AS why, coalesce(tt.needs_approval, false) AS signoff
+                    FROM task t LEFT JOIN task_template tt ON tt.id = t.task_template_id WHERE t.id = $1`, [t.id]),
     ]);
     const { id: _id, ...task } = t;
     return c.json({
@@ -169,6 +176,7 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
       history: (history.rows as Row[]).map((h) => ({ occurred_at: h.occurred_at, what: historyText(h), full_name: h.full_name ?? null })),
       vendors,
       problems: problems.rows,
+      approvals: { rows: approvals.rows, why: approvalWhy.rows[0].why as string | null, signoff: approvalWhy.rows[0].signoff as boolean },
       near: near.rows[0] as { prev: { no: number; name: string } | null; next: { no: number; name: string } | null },
       // The edit form's choices go only to those who may edit tasks (the owner and project leads).
       form: a.tasks === 'all' ? { stages: l.stages, trades: l.trades, rooms: l.rooms } : null,
@@ -221,11 +229,15 @@ export function tasksApi(api: Hono, deps: ApiDeps): void {
           ? await db.query('DELETE FROM task_todo WHERE id = $1 AND task_id = $2', [id, t.id])
           : await db.query(`UPDATE task_todo SET done_at = ${act === 'tick' ? 'now()' : 'NULL'} WHERE id = $1 AND task_id = $2`, [id, t.id]);
         if (!r.rowCount) return null;
-        return (await db.query('SELECT status FROM task WHERE id = $1', [t.id])).rows[0].status as string;
+        // All ticked but not completed: an approval holds it (migration 014), so say so.
+        return (await db.query(`SELECT status, CASE WHEN status NOT IN ('done', 'verified', 'cancelled')
+                                    AND NOT EXISTS (SELECT 1 FROM task_todo WHERE task_id = $1 AND done_at IS NULL) THEN task_approval_problem($1) END AS held
+                                  FROM task WHERE id = $1`, [t.id])).rows[0] as { status: string; held: string | null };
       });
       if (after === null) return fail(c, 'That to-do no longer exists.');
-      const moved = after !== t.status ? ` #${t.task_no} moved to ${STATUS_TEXT[after] ?? after}.` : '';
-      return c.json({ ok: `To-do ${act === 'tick' ? 'ticked' : act === 'untick' ? 'unticked' : 'removed'}.${moved}`, status: after });
+      const moved = after.status !== t.status ? ` #${t.task_no} moved to ${STATUS_TEXT[after.status] ?? after.status}.` : '';
+      const held = after.held ? ` Every to-do is ticked, but #${t.task_no} can't be completed yet: ${after.held}. It completes when the approval is approved.` : '';
+      return c.json({ ok: `To-do ${act === 'tick' ? 'ticked' : act === 'untick' ? 'unticked' : 'removed'}.${moved}${held}`, status: after.status });
     } catch (e) { return fail(c, e); }
   }));
 

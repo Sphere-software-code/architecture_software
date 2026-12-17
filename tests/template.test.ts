@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type pg from 'pg';
-import { pool, rolledBack, expectError, one, makeProject } from './helpers.ts';
+import { pool, rolledBack, expectError, one, makeProject, signOff } from './helpers.ts';
 
 after(() => pool.end());
 
@@ -56,6 +56,7 @@ test('cancelling the AC work does not let the false ceiling start before the ele
         revision = (await c.query(`INSERT INTO drawing_revision (project_id, drawing_id, revision_code) VALUES ($1, $2, 'R0') RETURNING id`, [project, d])).rows[0].id;
       }
       if (n === 7) await c.query('SELECT issue_for_construction($1)', [revision]);
+      await signOff(c, project, n);
       await c.query(`UPDATE task_todo SET done_at = now() WHERE needs IS NULL AND task_id = (SELECT id FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2)`, [no('Brief & requirements').id, n]);
       const st = (await c.query(`SELECT status FROM task WHERE project_id = (SELECT project_id FROM task WHERE id = $1) AND task_no = $2`, [no('Brief & requirements').id, n])).rows[0].status;
       assert.equal(st, 'done', `step ${n} finished by its last tick`);

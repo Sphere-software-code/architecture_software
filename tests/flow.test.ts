@@ -4,7 +4,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type pg from 'pg';
-import { pool, rolledBack, expectError, one, makeProject } from './helpers.ts';
+import { pool, rolledBack, expectError, one, makeProject, signOff } from './helpers.ts';
 
 after(() => pool.end());
 
@@ -78,6 +78,12 @@ test('the 31 steps run brief to handover: data ticks to-dos, to-dos finish tasks
       }
       if (n === 31) await s.visit('handover');
 
+      if (n === 4) {
+        // A client sign-off step (migration 014): every to-do ticked, but it waits for the approved answer.
+        await c.query(s.tick(4));
+        assert.equal((await s.task(4)).status, 'in_progress', 'step 4 waits for its approval');
+      }
+      await signOff(c, s.projectId, n);
       await c.query(s.tick(n));
       const t = await s.task(n);
       assert.equal(t.status, 'done', `step ${n} finished by its last to-do`);

@@ -22,7 +22,7 @@ const PARTS: { key: string; title: string; sql: string; href?: string }[] = [
   { key: 'tasks', title: 'Tasks', sql: 'SELECT count(*) FROM task WHERE project_id = $1', href: 'tasks' },
   { key: 'vendors', title: 'Vendors on tasks', sql: 'SELECT count(DISTINCT task_id) FROM task_participant WHERE project_id = $1 AND vendor_id IS NOT NULL', href: 'vendors' },
   { key: 'drawings', title: 'Drawings', sql: 'SELECT count(*) FROM drawing WHERE project_id = $1', href: 'drawings' },
-  { key: 'approvals', title: 'Approvals', sql: '' },
+  { key: 'approvals', title: 'Approvals waiting', sql: `SELECT count(*) FROM approval WHERE project_id = $1 AND status = 'pending'`, href: 'approvals' },
   { key: 'boq', title: 'BOQ', sql: '' },
   { key: 'files', title: 'Files', sql: '', href: 'files' },
   { key: 'imports', title: 'Imports', sql: '' },
@@ -72,7 +72,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
     const n = Object.fromEntries(counted.map((part, i) => [part.key, counts[i]]));
     const taskCols = `b.task_no::int, b.name, b.status, b.trade, b.owner, b.waiting_on, b.ready_to_start, b.todos_done::int, b.todos_total::int,
                       t.owner_person_id::int, t.planned_end`;
-    const [stages, ready, underWay, problems, team, totals] = await Promise.all([
+    const [stages, ready, underWay, problems, team, totals, approvals] = await Promise.all([
       pool.query(`SELECT st.sort_order::int, st.name, coalesce(ps.status, 'not_started') AS status, ps.planned_start, ps.planned_end FROM stage st
                    LEFT JOIN project_stage ps ON ps.stage_id = st.id AND ps.project_id = $1 ORDER BY st.sort_order`, [p.id]),
       pool.query(`SELECT ${taskCols} FROM task_board b JOIN task t ON t.id = b.task_id WHERE b.project_id = $1 AND b.ready_to_start ORDER BY b.task_no`, [p.id]),
@@ -84,6 +84,9 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
                    WHERE m.project_id = $1 AND m.left_on IS NULL ORDER BY array_position(ARRAY['principal','project_lead','designer','site_supervisor','accounts'], m.project_role), pe.full_name`, [p.id]),
       pool.query(`SELECT count(*) FILTER (WHERE status <> 'cancelled')::int AS total, count(*) FILTER (WHERE status IN ('done','verified'))::int AS done
                     FROM task WHERE project_id = $1`, [p.id]),
+      pool.query(`SELECT a.id::int, a.title, a.requested_at, CASE WHEN a.approver_kind = 'client' THEN coalesce(c.name, 'The client') ELSE ap.full_name END AS approver
+                    FROM approval a JOIN project p ON p.id = a.project_id LEFT JOIN client c ON c.id = p.client_id LEFT JOIN person ap ON ap.id = a.approver_person_id
+                   WHERE a.project_id = $1 AND a.status = 'pending' ORDER BY a.requested_at, a.id LIMIT 5`, [p.id]),
     ]);
     const money = current()!.access.money;
     // Only the first 6 of each task list show; the rest is a count.
@@ -93,6 +96,7 @@ export function projectBasicsApi(api: Hono, { pool }: ApiDeps): void {
       stages: stages.rows,
       ready: list(ready.rows), underWay: list(underWay.rows),
       problems: problems.rows,
+      approvals: approvals.rows,
       team: team.rows,
       tasksTotal: totals.rows[0].total as number, tasksDone: totals.rows[0].done as number,
       // At a glance. The budget only for roles that see money.

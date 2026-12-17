@@ -13,7 +13,7 @@ export const projectStatusText = (status: string) => PROJECT_STATUSES.find(([k])
 // ---------------------------------------------------------------- who may see and change what (web/access.ts uses these)
 // Same split as the studio demo: owner sees everything; a project lead runs the projects they are on; designers and site
 // supervisors work on their own projects and move their own tasks; accounts sees every project and keeps the vendors.
-export type Tab = '' | 'team' | 'stages' | 'visits' | 'rooms' | 'problems' | 'tasks' | 'vendors' | 'drawings';
+export type Tab = '' | 'team' | 'stages' | 'visits' | 'rooms' | 'problems' | 'tasks' | 'vendors' | 'drawings' | 'approvals';
 export type Level = 'edit' | 'view';
 
 export interface Access {
@@ -41,47 +41,49 @@ export interface Access {
   /** Site visits, rooms, measurements and problems. */
   site: Level;
   drawings: Level;
+  /** Asking for approvals and recording the answers (the client's or a team member's). */
+  approvals: Level;
   /** Putting vendors on tasks. */
   vendors: Level;
   /** Tasks: add, edit and move any task on their projects, or only move the ones they own. */
   tasks: 'all' | 'own';
 }
 
-const ALL_TABS: Tab[] = ['', 'team', 'stages', 'visits', 'rooms', 'problems', 'tasks', 'vendors', 'drawings'];
+const ALL_TABS: Tab[] = ['', 'team', 'stages', 'visits', 'rooms', 'problems', 'tasks', 'vendors', 'drawings', 'approvals'];
 
 export const ACCESS: Record<string, Access> = {
   principal: {
     label: 'Owner', short: 'Everything',
     sees: 'Every project and every section, everyone’s tasks, the people list and the vendors.',
     allProjects: true, createProject: true, money: true, editProject: true, people: 'edit', vendorList: 'edit', tabs: ALL_TABS,
-    team: 'edit', stages: 'edit', site: 'edit', drawings: 'edit', vendors: 'edit', tasks: 'all',
+    team: 'edit', stages: 'edit', site: 'edit', drawings: 'edit', approvals: 'edit', vendors: 'edit', tasks: 'all',
   },
   project_lead: {
     label: 'Project lead', short: 'The projects they lead',
     sees: 'The projects they are on, end to end: team, stages, site, tasks, vendors and drawings. They add and assign the tasks there.',
     allProjects: false, createProject: false, money: true, editProject: true, people: 'view', vendorList: 'edit', tabs: ALL_TABS,
-    team: 'edit', stages: 'edit', site: 'edit', drawings: 'edit', vendors: 'edit', tasks: 'all',
+    team: 'edit', stages: 'edit', site: 'edit', drawings: 'edit', approvals: 'edit', vendors: 'edit', tasks: 'all',
   },
   designer: {
     label: 'Designer', short: 'Their projects, drawings and design',
-    sees: 'The projects they are on. They add and revise drawings, record site visits, and move their own tasks.',
+    sees: 'The projects they are on. They add and revise drawings, ask for and record sign-offs, record site visits, and move their own tasks.',
     allProjects: false, createProject: false, money: false, editProject: false, people: 'none', vendorList: 'view',
-    tabs: ['', 'tasks', 'drawings', 'visits', 'rooms', 'problems', 'stages', 'team'],
-    team: 'view', stages: 'view', site: 'edit', drawings: 'edit', vendors: 'view', tasks: 'own',
+    tabs: ['', 'tasks', 'drawings', 'approvals', 'visits', 'rooms', 'problems', 'stages', 'team'],
+    team: 'view', stages: 'view', site: 'edit', drawings: 'edit', approvals: 'edit', vendors: 'view', tasks: 'own',
   },
   site_supervisor: {
     label: 'Site supervisor', short: 'Their own sites',
     sees: 'The projects they are on: site visits, rooms, sizes and problems to record, their own tasks to move, and the drawings issued for site.',
     allProjects: false, createProject: false, money: false, editProject: false, people: 'none', vendorList: 'view',
     tabs: ['', 'tasks', 'visits', 'rooms', 'problems', 'drawings', 'stages', 'team'],
-    team: 'view', stages: 'view', site: 'edit', drawings: 'view', vendors: 'view', tasks: 'own',
+    team: 'view', stages: 'view', site: 'edit', drawings: 'view', approvals: 'view', vendors: 'view', tasks: 'own',
   },
   accounts: {
     label: 'Accounts', short: 'Vendors across every project',
     sees: 'Every project to look at. They keep the vendor list, put vendors on tasks, and move their own tasks.',
     allProjects: true, createProject: false, money: true, editProject: false, people: 'view', vendorList: 'edit',
-    tabs: ['', 'tasks', 'vendors', 'stages', 'team'],
-    team: 'view', stages: 'view', site: 'view', drawings: 'view', vendors: 'edit', tasks: 'own',
+    tabs: ['', 'tasks', 'vendors', 'approvals', 'stages', 'team'],
+    team: 'view', stages: 'view', site: 'view', drawings: 'view', approvals: 'view', vendors: 'edit', tasks: 'own',
   },
 };
 export const ROLE_ORDER = Object.keys(ACCESS);
@@ -118,4 +120,4 @@ export const canTickTodoFor = (a: Access, meId: number, todoPersonId: number | s
  * [path under the project, tab name, icon]. */
 export const PROJECT_TABS: [Tab, string, string][] = [['', 'Overview', 'overview'], ['tasks', 'Tasks', 'tasks'], ['stages', 'Stages', 'stages'],
   ['visits', 'Site visits', 'visits'], ['rooms', 'Rooms', 'rooms'], ['problems', 'Problems', 'problems'],
-  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings'], ['team', 'Team', 'team']];
+  ['vendors', 'Vendors', 'vendors'], ['drawings', 'Drawings', 'drawings'], ['approvals', 'Approvals', 'approvals'], ['team', 'Team', 'team']];

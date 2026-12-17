@@ -3,7 +3,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type pg from 'pg';
-import { pool, rolledBack, expectError, one, makeProject } from './helpers.ts';
+import { pool, rolledBack, expectError, one, makeProject, signOff } from './helpers.ts';
 
 after(() => pool.end());
 
@@ -14,8 +14,8 @@ async function setup(c: pg.PoolClient, code: string) {
   const todo = (step: number, sort: number) => one<{ id: number; needs: string | null; done_at: Date | null; site_visit_id: number | null; drawing_revision_id: number | null }>(c,
     `SELECT td.id, td.needs, td.done_at, td.site_visit_id, td.drawing_revision_id FROM task_todo td JOIN task t ON t.id = td.task_id
       WHERE t.project_id = $1 AND t.task_no = $2 AND td.sort_order = $3`, [projectId, step, sort]);
-  const finishStep = async (no: number) => c.query(`UPDATE task_todo td SET done_at = now() FROM task t
-      WHERE t.id = td.task_id AND t.project_id = $1 AND t.task_no = $2 AND td.needs IS NULL`, [projectId, no]);
+  const finishStep = async (no: number) => (await signOff(c, projectId, no), c.query(`UPDATE task_todo td SET done_at = now() FROM task t
+      WHERE t.id = td.task_id AND t.project_id = $1 AND t.task_no = $2 AND td.needs IS NULL`, [projectId, no]));
   const visit = async (purpose: string) => (await one<{ id: number }>(c,
     `INSERT INTO site_visit (project_id, visit_date, purpose) VALUES ($1, current_date, $2) RETURNING id`, [projectId, purpose])).id;
   const taskStatus = async (no: number) => (await one<{ status: string }>(c, 'SELECT status FROM task WHERE project_id = $1 AND task_no = $2', [projectId, no])).status;

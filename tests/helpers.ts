@@ -40,3 +40,10 @@ export async function one<T = Record<string, unknown>>(c: pg.PoolClient, sql: st
 export async function makeProject(c: pg.PoolClient, code: string): Promise<number> {
   return (await one<{ id: number }>(c, `INSERT INTO project (code, name) VALUES ($1, $1) RETURNING id`, [code])).id;
 }
+
+/** The client's approved answer on step `no` if it is a sign-off step (migration 014), so a walk through the template can finish it. */
+export const signOff = (c: pg.PoolClient, projectId: number, no: number) => c.query(
+  `INSERT INTO approval (project_id, title, task_id, approver_kind, status)
+   SELECT t.project_id, 'Client sign-off (test)', t.id, 'client', 'approved' FROM task t JOIN task_template tt ON tt.id = t.task_template_id
+    WHERE t.project_id = $1 AND t.task_no = $2 AND tt.needs_approval
+      AND NOT EXISTS (SELECT 1 FROM approval a WHERE a.task_id = t.id AND a.status = 'approved')`, [projectId, no]);

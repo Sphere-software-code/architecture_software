@@ -199,7 +199,7 @@ export function textarea(name: string, label: string, value: Val): Html {
 const LENGTH_LIMITS: Record<string, string> = {
   project_name_length: '200', project_code_length: '30', client_name_length: '200', person_full_name_length: '120', vendor_name_length: '200',
   task_name_length: '200', task_description_length: '4000', task_template_name_length: '200', space_name_length: '100', drawing_number_length: '40',
-  drawing_title_length: '200', observation_description_length: '2000', observation_action_length: '1000', observation_where_length: '300',
+  drawing_title_length: '200', approval_title_length: '200', observation_description_length: '2000', observation_action_length: '1000', observation_where_length: '300',
 };
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   task_todo_site_visit_fk: 'A to-do was ticked off with this visit, so it stays. Untick that to-do on its task first.',
@@ -227,6 +227,10 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   message_body_length: 'A message can be at most 4,000 characters. Split it into two messages.',
   space_name_is_a_room: 'A room needs a real room name, such as Kitchen or Bathroom 2. For something that covers the whole project, leave the room empty.',
   project_stage_check1: 'An actual end is before its actual start.',
+  approval_title_check: 'The approval needs a title.',
+  approval_notes_length: 'The note is too long. Keep it under 2000 characters.',
+  approval_decision_length: 'The note is too long. Keep it under 2000 characters.',
+  approval_check: 'An approval is for one thing: a task or a drawing revision, not both.',
 };
 
 export function dbMessage(e: unknown): string {

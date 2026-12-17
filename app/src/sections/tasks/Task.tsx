@@ -10,6 +10,7 @@ import { TASKS_CSS } from './css.ts';
 import { useActHere } from './act.ts';
 import { TaskFields, type Lists, type Member } from './TaskFields.tsx';
 import { TodoRow, type Todo } from './Todo.tsx';
+import { ApprovalPill } from '../approvals/Approvals.tsx';
 
 type Task = {
   task_no: number; name: string; status: string; stage_id: number | null; trade_id: number | null; space_id: number | null; owner_person_id: number | null;
@@ -25,6 +26,8 @@ type Data = {
   history: { occurred_at: string; what: string; full_name: string | null }[];
   vendors: Vendor[]; form: Omit<Lists, 'team'> | null;
   problems: { id: number; description: string; severity: string; status: string; room: string | null; site_visit_id: number; visit_date: string }[];
+  approvals: { rows: { id: number; title: string; status: string; requested_at: string; decided_at: string | null; decision_note: string | null; approver: string }[];
+    why: string | null; signoff: boolean };
   near: { prev: { no: number; name: string } | null; next: { no: number; name: string } | null };
 };
 
@@ -74,6 +77,7 @@ export function TaskPage() {
     {manageTasks && !FINISHED.includes(t.status) ? <GiveTo t={t} team={d.team} url={url} act={act} /> : null}
     <Todos t={t} todos={d.todos} team={d.team} url={url} act={act} base={base} waitingOn={unfinished} />
     {d.problems.length ? <FixesProblems base={base} problems={d.problems} /> : null}
+    {d.approvals.signoff || d.approvals.rows.length ? <TaskApprovals base={base} no={t.task_no} a={d.approvals} /> : null}
     {mayMove ? null : <p className="small muted">Only the task owner or a project lead can change this task's status.</p>}
     {mayMove ? <div className="card"><b>Move to</b>
       {unfinished.length ? <p className="small" style={{ margin: '4px 0 8px', color: 'var(--warn)' }}>This task depends on {unfinished.map((x) => `#${x.task_no}`).join(', ')}, which {unfinished.length > 1 ? 'are' : 'is'} not finished. It can't move to Confirmed, In progress, Done or Verified until {unfinished.length > 1 ? 'those tasks are' : 'that task is'} done or cancelled.</p> : null}
@@ -157,6 +161,24 @@ function GiveTo({ t, team, url, act }: { t: Task; team: Member[]; url: string; a
         <button className={`give ${on ? 'on' : ''}`} title={on ? `Unassign ${m.full_name}` : `Assign to ${m.full_name}`} aria-pressed={on}>{m.full_name}</button></form>;
     })}
     {team.length ? null : <span className="text-muted">No team members yet. Add people on the Team tab.</span>}</div>;
+}
+
+/** The task's approvals (migration 014): a sign-off step, or a task with an approval asked, is completed only once its
+ * newest approval is approved. */
+function TaskApprovals({ base, no, a }: { base: string; no: number; a: Data['approvals'] }) {
+  const can = useCan();
+  const open = can.access.tabs.includes('approvals');
+  // The newest answer that counts (withdrawn ones don't) says what to do next: answer the waiting one, or ask (again).
+  const latest = a.rows.find((r) => r.status !== 'withdrawn');
+  const next: [string, string] | null = !can.edit('approvals') || latest?.status === 'approved' ? null
+    : latest?.status === 'pending' ? [`${base}/approvals#a${latest.id}`, 'Record the answer']
+    : [`${base}/approvals?for=task:${no}#add`, latest ? 'Ask again' : 'Ask for approval'];
+  return <div className="card"><div className="label-mono">{a.signoff ? 'Client sign-off' : 'Approval'} · {a.why ? 'Not approved yet' : 'Approved'}</div>
+    {a.rows.length ? <table className="mt-2"><tbody><tr><th>Approval</th><th>Approver</th><th>Answer</th><th>When</th><th>Note</th></tr>
+      {a.rows.map((r) => <tr key={r.id}><td>{open ? <Link to={`${base}/approvals#a${r.id}`}>{r.title}</Link> : r.title}</td><td>{r.approver}</td>
+        <td><ApprovalPill status={r.status} /></td><td className="whitespace-nowrap">{fmtTime(r.decided_at ?? r.requested_at)}</td><td>{r.decision_note ?? ''}</td></tr>)}</tbody></table> : null}
+    <p className="mt-2 mb-0 text-[13px] text-muted">{a.why ? <>This task can't be completed yet: {a.why}. Its last to-do can still be ticked; the task completes when the approval is approved. </> : null}
+      {next ? <Link to={next[0]}>{next[1]}</Link> : open ? <Link to={`${base}/approvals`}>View approvals</Link> : null}</p></div>;
 }
 
 /** The task's checklist: tick boxes, who each to-do is for, and (for those who manage tasks) adding and removing. */

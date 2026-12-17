@@ -16,6 +16,7 @@ import { routes as basics } from './sections/basics/routes.tsx';
 import { routes as site } from './sections/site/routes.tsx';
 import { routes as tasks } from './sections/tasks/routes.tsx';
 import { routes as drawings } from './sections/drawings/routes.tsx';
+import { routes as approvals } from './sections/approvals/routes.tsx';
 
 const NotFound = () => <><Title>Page not found</Title><h1>Page not found</h1><p className="text-muted">There is no page at this address.</p><p><a href="/today">Go to Today</a></p></>;
 
@@ -30,7 +31,7 @@ const router = createBrowserRouter([
         ...today,
         ...peopleVendors,
         { id: 'project', path: 'projects/:code', loader: projectLoader, Component: ProjectLayout, ErrorBoundary: RouteError,
-          children: [{ ErrorBoundary: RouteError, children: [...basics, ...site, ...tasks, ...projectVendors, ...drawings] }] },
+          children: [{ ErrorBoundary: RouteError, children: [...basics, ...site, ...tasks, ...projectVendors, ...drawings, ...approvals] }] },
         { path: '*', Component: NotFound },
       ],
     }],

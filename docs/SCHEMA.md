@@ -270,6 +270,15 @@ nothing specific (`title` says what). At most one subject.
 | approver_kind | `person` (studio, then `approver_person_id` is required) or `client` |
 | status | `pending`, `approved`, `rejected`, `changes_requested`, `withdrawn` |
 | requested_at, decided_at, decision_note | `decided_at` is set exactly when status isn't `pending` |
+| notes | when asking: what was sent and how (migration 014) |
+| requested_by_person_id, decided_by_person_id | filled from the signed-in person: who asked, who recorded the answer |
+
+Rules (migration 014): an answer is final (ask again for a new round; the newest approval that isn't withdrawn
+counts). A task with `task_template.needs_approval` (the client sign-offs, steps 4, 6, 9 and 31 of
+`residential_interior_full`), or with any approval asked for it, can be completed only once that newest approval is
+approved; ticking its last to-do leaves it in progress, and the approval completes it once approved. A revision asked
+about goes Draft → For review, and Approved when approved. The approver (a studio member) is notified when asked;
+whoever asked is notified of the answer. `task_approval_problem(task_id)` says why a task is held, or null.
 
 ### message
 The project thread: anything said about the project, wherever it was said.
